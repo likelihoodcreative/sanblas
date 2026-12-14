@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>San Blas stair hall viewer</title>
+<meta name="claude:search" content="A low-resolution 3D room viewer that runs in the browser, showing a folded-plate steel stair in a double-height stair hall next to a front room and a long living room, with the rest of the house (dining room, kitchen, garden, bedrooms and bathrooms) in neutral grey, with a roof terrace over the front room upstairs. You can orbit around it as a cut-away dollhouse or walk through it in first person, including up the stairs. Powder blue stairs, olive-beige walls and a grey oak double herringbone parquet floor, with a pixelated retro look. Walls can be switched on and off or made see-through when close, and the first flight can be shown closed with a steel plate.">
+<style>
+:root{color-scheme:light dark;--bg:#1d1f1a;--ink:#f1efe6;--acc:#9cc3e6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 "Overpass",system-ui,sans-serif;overflow:hidden;touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated}
+#bar{position:fixed;inset:0 0 auto 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;background:linear-gradient(#1d1f1ae6,#1d1f1a00)}
+#bar h1{font-size:15px;margin:0 8px 0 2px;font-weight:700}
+button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid #ffffff33;background:#2c2f27cc;color:var(--ink);cursor:pointer}
+button.on{background:var(--acc);color:#14202b;border-color:var(--acc)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#hint{position:fixed;left:10px;right:10px;bottom:10px;font-size:13px;opacity:.85;pointer-events:none;text-shadow:0 1px 2px #000}
+#wallp{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}#wallp[hidden]{display:none}
+#joy{position:fixed;left:24px;bottom:44px;width:110px;height:110px;border-radius:50%;border:2px solid #ffffff55;display:none;pointer-events:none}
+#joy i{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#ffffff66}
+</style>
+</head>
+<body>
+<div id="bar">
+  <h1>San Blas · stair hall</h1>
+  <button id="reset">Reset view</button>
+  <button id="bOrbit" class="on">Orbit</button>
+  <button id="bWalk">Walk</button>
+  <button id="bFront">Front room</button>
+  <button id="bTop">Upstairs</button>
+  <button id="bTer">Terrace</button>
+  <button id="bLiv">Living room</button>
+  <button id="bCeil">Ceilings</button>
+  <button id="bRoof" class="on">Roof</button>
+  <button id="bRes">Low res</button>
+  <button id="bEnc" class="on">Enclosed stair</button>
+  <button id="bUp" class="on">Upper floor</button>
+  <button id="bGhost">See-through</button>
+  <button id="bWalls">Walls</button>
+  <div id="wallp" hidden></div>
+</div>
+<div id="joy"><i></i></div>
+<div id="hint">Loading…</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+{
+// ---------- dimensions (m). X east, Z south from street wall, Y up. Origin: NW inner corner of stair hall
+const W=2.40, D=3.36, H1=3.60, HT=6.92, R=0.18, T=0.17;   // Cortes F: landing +3.75, stair-hall ceiling +7.07 (model 0 = +0.15)
+const FX0=-2.68, FX1=-0.17, FD=3.44;           // front room: 2.51 deep at the party wall, 3.44 wide
+const SK=0.064, fx=z=>FX0-SK*z;                // street facade is not square: inner face x at depth z
+const AL1=4.34, ALX=-1.39, CX0=-1.0;           // 0.90 alcove off the front room; corridor west end
+const OP0=0.17, OP1=3.20, OPH=2.95;            // opening between front room and hall
+const SW=3.36, SW1=3.51, CZ=4.41;              // hall south wall, corridor
+const DR0=0.83, DR1=1.91;                      // ground door to corridor
+const TZ=4.52;                                 // terrace depth (upper floor, open air over front room)
+const TD0=3.50, TD1=4.32;                      // door from upper landing to terrace
+const ED0=2.45, ED1=3.30;                      // doorway hall -> living room
+const LX0=2.59, LX1=10.87, LZ=4.10, LT=0.28;   // living room (4.49 + 3.79), south wall to the patio
+const LD=[[3.98,5.17],[8.26,9.45]];           // patio French doors
+const PX0=3.13, PZ=8.40;                       // open patio south of the living room (to the back party wall)
+const LE0=1.75, LE1=2.65;                      // doorway in the living room's east wall
+// levels from SB_XREF_28 (model 0 = NPT +0.15 at the stair foot): bedroom 01 +2.87, suite +4.47, kitchen terrace +4.10
+const GE=23.9+12.68;   // back garden end wall: 12.68 m behind the kitchen (Cortes, sheet 4)
+const DL=2.72, DC=DL+2.75, SL=4.32, KT=3.95, DIN=4.05;
+
+const renderer=new THREE.WebGLRenderer({antialias:false});
+document.body.prepend(renderer.domElement);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xc9dce8);
+const camera=new THREE.PerspectiveCamera(60,1,0.05,100);
+
+// ---------- materials
+const std=(c,r=0.85)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const mWall=std(0xc9c6a4), mBlue=std(0xa9c8e6,0.55), mDoor=std(0xe8e4da,0.6), mDark=std(0x2a2a26);
+const mGlow=new THREE.MeshBasicMaterial({color:0xfff4dc});
+// double herringbone oak, drawn in world metres onto one canvas that covers the whole floor
+const FL={x0:-3.0,x1:11.2,z0:-0.35,z1:4.75,ppm:240};   // parquet (front room); other floors overlay it
+function parquet(){
+  const c=document.createElement('canvas');
+  c.width=Math.round((FL.x1-FL.x0)*FL.ppm); c.height=Math.round((FL.z1-FL.z0)*FL.ppm);
+  const g=c.getContext('2d'); g.fillStyle='#4a443c'; g.fillRect(0,0,c.width,c.height);
+  const L=0.42, s=0.12, w=2*s;                     // slat 420 x 120 mm, two slats per element
+  g.setTransform(FL.ppm,0,0,FL.ppm,-FL.x0*FL.ppm,-FL.z0*FL.ppm);
+  g.translate(-0.2,1.6); g.rotate(Math.PI/4);
+  const slat=(x,y,sw,sh,along)=>{
+    const v=Math.random(), base=[118+v*30,112+v*27,102+v*24].map(n=>n|0);
+    g.fillStyle=`rgb(${base})`; g.fillRect(x,y,sw,sh);
+    g.save(); g.beginPath(); g.rect(x,y,sw,sh); g.clip();
+    for(let k=0;k<5;k++){ const o=Math.random(), a=0.10+Math.random()*0.18, d=Math.random()<.5?-30:40;
+      g.strokeStyle=`rgba(${base.map(n=>Math.max(0,Math.min(255,n+d)))},${a})`; g.lineWidth=0.004+Math.random()*0.01; g.beginPath();
+      if(along){const yy=y+o*sh; g.moveTo(x,yy); g.bezierCurveTo(x+sw*.3,yy+(Math.random()-.5)*.03,x+sw*.7,yy+(Math.random()-.5)*.03,x+sw,yy);}
+      else{const xx=x+o*sw; g.moveTo(xx,y); g.bezierCurveTo(xx+(Math.random()-.5)*.03,y+sh*.3,xx+(Math.random()-.5)*.03,y+sh*.7,xx,y+sh);}
+      g.stroke(); }
+    g.restore(); g.strokeStyle='rgba(40,36,30,.85)'; g.lineWidth=0.004; g.strokeRect(x,y,sw,sh);
+  };
+  for(let i=-90;i<=90;i++) for(let j=-32;j<=32;j++){
+    const ox=i*w+j*(L+w), oy=i*w+j*(w-L);
+    if(Math.abs(ox)>15||Math.abs(oy)>15) continue;
+    slat(ox,oy,L,s,true); slat(ox,oy+s,L,s,true);              // horizontal pair
+    slat(ox+L,oy+w-L,s,L,false); slat(ox+L+s,oy+w-L,s,L,false); // vertical pair
+  }
+  const tx=new THREE.CanvasTexture(c); tx.colorSpace=THREE.SRGBColorSpace; tx.anisotropy=8;
+  return new THREE.MeshStandardMaterial({map:tx,roughness:0.7});
+}
+const mFloor=parquet();
+const mGrey=std(0x9a9a96,0.8);
+const mN=std(0xdedbd4,0.9), mNF=std(0xb9b6b0,0.85), mGlass=new THREE.MeshStandardMaterial({color:0xcfe0e6,roughness:0.1,transparent:true,opacity:0.28});
+function floorPlane(x0,x1,z0,z1,y){
+  const g=new THREE.PlaneGeometry(x1-x0,z1-z0); g.rotateX(-Math.PI/2); g.translate((x0+x1)/2,y,(z0+z1)/2);
+  const p=g.attributes.position, uv=g.attributes.uv;
+  for(let i=0;i<p.count;i++) uv.setXY(i,(p.getX(i)-FL.x0)/(FL.x1-FL.x0),1-(p.getZ(i)-FL.z0)/(FL.z1-FL.z0));
+  const o=new THREE.Mesh(g,mFloor); o.receiveShadow=true; scene.add(o); return o;
+}
+// living room: 2" strip boards parallel to the patio wall, split mid-room by a 5" border at 90 degrees
+function boardFloor(X0,X1,Z0,Z1,border){
+  const ppm=200, Wd=X1-X0, Dp=Z1-Z0, c=document.createElement('canvas');
+  c.width=Math.round(Wd*ppm); c.height=Math.round(Dp*ppm);
+  const g=c.getContext('2d'); g.fillStyle='#4a443c'; g.fillRect(0,0,c.width,c.height);
+  g.setTransform(ppm,0,0,ppm,-X0*ppm,-Z0*ppm);
+  const bw=0.0508, brd=border?0.18:0, mid=(X0+X1)/2, b0=border?mid-brd/2:X1, b1=border?mid+brd/2:X1;
+  const board=(x,z,w,h,along)=>{
+    const v=Math.random(), base=[118+v*30,112+v*27,102+v*24].map(n=>n|0);
+    g.fillStyle=`rgb(${base})`; g.fillRect(x,z,w,h);
+    for(let k=0;k<3;k++){const o=Math.random(),d=Math.random()<.5?-28:36;
+      g.strokeStyle=`rgba(${base.map(n=>Math.max(0,Math.min(255,n+d)))},${0.12+Math.random()*0.15})`; g.lineWidth=0.003+Math.random()*0.005;
+      g.beginPath(); if(along){g.moveTo(x,z+o*h);g.lineTo(x+w,z+o*h+(Math.random()-.5)*.01);} else {g.moveTo(x+o*w,z);g.lineTo(x+o*w+(Math.random()-.5)*.01,z+h);} g.stroke();}
+    g.strokeStyle='rgba(40,36,30,.85)'; g.lineWidth=0.002; g.strokeRect(x,z,w,h);
+  };
+  const run=(x0,x1,z)=>{let x=x0-Math.random()*0.9;while(x<x1){const L=0.45+Math.random()*0.75,a=Math.max(x,x0),b=Math.min(x+L,x1);if(b>a)board(a,z,b-a,bw,true);x+=L;}};
+  for(let z=Math.floor(Z0/bw)*bw;z<Z1;z+=bw){run(X0,b0,z);if(border)run(b1,X1,z);}
+  if(border){let z=Z0-Math.random()*0.8; while(z<Z1){const L=0.6+Math.random()*0.6;board(b0,Math.max(Z0,z),brd,Math.min(z+L,Z1)-Math.max(Z0,z),false);z+=L;}}
+  const tx=new THREE.CanvasTexture(c); tx.colorSpace=THREE.SRGBColorSpace; tx.anisotropy=8;
+  const pg=new THREE.PlaneGeometry(Wd,Dp); pg.rotateX(-Math.PI/2); pg.translate((X0+X1)/2,0.002,(Z0+Z1)/2);
+  const o=new THREE.Mesh(pg,new THREE.MeshStandardMaterial({map:tx,roughness:0.7})); o.receiveShadow=true; scene.add(o);
+}
+boardFloor(LX0,LX1,0,LZ,true);                 // living room, with the 5" border mid-room
+boardFloor(W,LX0,ED0,ED1,false);               // doorway hall -> living room
+boardFloor(DR0,DR1,SW,SW1,false);              // doorway hall -> corridor
+for(const[a,b] of LD) boardFloor(a,b,LZ,LZ+LT,false);   // door thresholds
+// patio: muted dark / light stone, 8 x 8 in, laid on the diagonal
+{const c=document.createElement('canvas');c.width=c.height=2;const g=c.getContext('2d');
+ g.fillStyle='#cdc6b8';g.fillRect(0,0,2,2);g.fillStyle='#4a4743';g.fillRect(0,0,1,1);g.fillRect(1,1,1,1);
+ const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
+ tx.magFilter=THREE.NearestFilter;tx.minFilter=THREE.LinearMipmapLinearFilter;tx.anisotropy=8;
+ const t2=0.2032*2;tx.rotation=Math.PI/4;
+ const mT=new THREE.MeshStandardMaterial({map:tx,roughness:0.5});
+ // one continuous paving for all the ground floor outdoor space: living-room patio, strip below the dining room, garden
+ for(const [x0,x1,z0,z1] of [[PX0,LX1+LT,LZ+LT,PZ],[LX1+LT,16.05,7.05,PZ],[16.05,23.6,4.05,PZ]]){
+  const pg=new THREE.PlaneGeometry(x1-x0,z1-z0);pg.rotateX(-Math.PI/2);pg.translate((x0+x1)/2,0.003,(z0+z1)/2);
+  const P_=pg.attributes.position,U=pg.attributes.uv;for(let i=0;i<P_.count;i++)U.setXY(i,P_.getX(i)/t2,P_.getZ(i)/t2);
+  const o=new THREE.Mesh(pg,mT);o.receiveShadow=true;scene.add(o);}}
+
+const walls=[], ceilings=[];
+const GROUP={'p=>p.z<1.5':'DinN','p=>p.x>23':'Far','p=>p.z>PZ':'Patio','p=>p.z>LZ':'LBack','p=>p.x>LX1':'LEast','p=>p.z<0':'Party','p=>p.z>TZ':'Back','p=>p.z>CZ':'Back','p=>p.x>W':'East','p=>p.x<-T':'Landing'};
+function box(x0,x1,y0,y1,z0,z1,m,tag){
+  const g=new THREE.BoxGeometry(Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0));
+  const o=new THREE.Mesh(g,m); o.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);
+  o.castShadow=o.receiveShadow=true; scene.add(o);
+  if(tag==='ceil') ceilings.push(o); else if(tag) walls.push({o,hide:tag,g:GROUP[tag.toString()]});
+  return o;
+}
+// box helper with plan args: x range, z range, y range
+const P=(x0,x1,z0,z1,y0,y1,m,tag)=>box(x0,x1,y0,y1,z0,z1,m,tag);
+
+// ---------- floors & ceilings
+P(-3.3,LX1+LT,-T,PZ+0.3,-0.02,0,mGrey);                                                     // grey under walls and outside
+// parquet only inside the front room, alcove and stair hall
+function parquetPoly(pts){
+  const sh=new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z)));
+  const g=new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI/2); g.translate(0,0.001,0);
+  const p=g.attributes.position, uv=g.attributes.uv;
+  for(let i=0;i<p.count;i++) uv.setXY(i,(p.getX(i)-FL.x0)/(FL.x1-FL.x0),1-(p.getZ(i)-FL.z0)/(FL.z1-FL.z0));
+  const o=new THREE.Mesh(g,mFloor); o.receiveShadow=true; scene.add(o);
+}
+parquetPoly([[fx(0),0],[FX1,0],[FX1,OP0],[0,OP0],[0,0],[W,0],[W,SW],[0,SW],[0,OP1],[FX1,OP1],[FX1,FD],[ALX,FD],[ALX,AL1],[fx(AL1),AL1]]);
+// prism under a polygon in plan (x,z), between y0 and y1
+function prism(pts,y0,y1,m,tag){
+  const sh=new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,z)));
+  const g=new THREE.ExtrudeGeometry(sh,{depth:y1-y0,bevelEnabled:false});
+  g.rotateX(Math.PI/2); g.translate(0,y1,0);
+  const o=new THREE.Mesh(g,m); o.castShadow=o.receiveShadow=true; scene.add(o);
+  if(tag==='ceil') ceilings.push(o); return o;
+}
+prism([[fx(0),0],[-T,0],[-T,AL1],[fx(AL1),AL1]],3.33,3.35,mWall,'ceil');          // front room + alcove ceiling
+prism([[fx(-T),-T],[-T,-T],[-T,TZ],[fx(TZ),TZ]],3.35,H1,mGrey,'ceil');            // terrace, open air
+P(0,W,SW1,CZ,3.35,H1,mN,'ceil'); P(CX0,W+T,SW1,CZ,2.70,2.72,mN,'ceil'); P(CX0,PX0-0.2,CZ,5.95,2.69,DL,mN,'ceil');                                            // corridor + entrance hall ceiling
+P(0,W,SW,CZ,H1,H1+0.003,mGrey);                                                     // upper landing floor
+// (no ceiling at HT: the stairwell is open up to the roof of the clad volume on top)
+
+// ---------- walls (last arg: when to hide it in orbit view)
+P(fx(0)-0.4,W+T,-T,0,0,HT,mWall,p=>p.z<0); P(W+T,23.9,-T,0,0,HT,mWall,p=>p.z<0);                                         // party wall (north)
+// street facade, skewed: wall pieces along the line x = fx(z)
+const mFac=std(0xdccbb4,0.95), mFacArr=[mWall,mFac,mFac,mFac,mFac,mFac];
+function facade(z0,z1,y0,y1,m=mFacArr,th=T){
+  const zm=(z0+z1)/2,len=Math.hypot(z1-z0,SK*(z1-z0)),n=Math.hypot(1,SK);
+  const g=new THREE.BoxGeometry(th,y1-y0,len),o=new THREE.Mesh(g,m);
+  o.position.set(fx(zm)-th/2/n,(y0+y1)/2,zm-SK*th/2/n); o.rotation.y=Math.atan2(-SK,1);
+  o.castShadow=o.receiveShadow=true; scene.add(o); walls.push({o,hide:p=>p.x<fx(p.z),g:'Street'}); return o;
+}
+// street facade: built further down (rest of the house), from the front elevation render
+// alcove and corridor walls below the terrace
+P(fx(TZ),-T,AL1,TZ,0,3.35,mWall,p=>p.z>TZ);                                        // alcove back wall
+P(fx(TZ)-0.1,-T,TZ,TZ+T,H1,H1+2.6,mWall,p=>p.z>TZ);                                // terrace back wall
+P(ALX,CX0,FD,TZ,0,3.35,mWall,p=>p.z>TZ);                                                     // alcove side wall
+P(ALX,0,FD,SW1,0,3.35,mWall,p=>p.z>TZ);                                                      // front room / corridor wall
+P(CX0-T,CX0,SW1,TZ,0,3.35,mWall,p=>p.z>TZ);                                                  // corridor west end
+// opening between front room and hall: two posts only, header assumed
+P(-T,0,-T,OP0,0,H1,mWall); P(-T,0,OP1,SW1,0,H1,mWall); P(-T,0,OP0,OP1,OPH,H1,mWall);
+P(-T,0,0,D,H1,HT,mWall,p=>p.x<-T);
+// upper: wall between landing and terrace, with terrace door
+P(-T,0,D,TD0,H1,HT,mWall,p=>p.x<-T); P(-T,0,TD1,CZ+T,H1,HT,mWall,p=>p.x<-T); P(-T,0,TD0,TD1,H1+2.3,HT,mWall,p=>p.x<-T);
+P(-T+0.03,-T+0.07,TD0,TD0+0.05,H1,H1+2.3,mDoor,p=>p.x<-T); P(-T+0.03,-T+0.07,TD1-0.05,TD1,H1,H1+2.3,mDoor,p=>p.x<-T);
+// east wall with door
+P(W,LX0,0,ED0,0,H1,mWall,p=>p.x>W); P(W,LX0,ED1,CZ+T,0,H1,mWall,p=>p.x>W); P(W,LX0,ED0,ED1,2.6,H1,mWall,p=>p.x>W);
+P(W,W+T,0,SW,H1,HT,mWall,p=>p.x>W);                                               // stairwell east wall above (landing opens east)
+// ---------- living room
+P(LX0,LX1,0,LZ,3.33,H1,mWall,'ceil');                                              // ceiling
+P(6.64,6.82,0,LZ,3.08,3.33,mWall,'ceil');                                            // the one visible beam, between the 4.49 and 3.79 bays
+// dining room (comedor): straight sofa, four modules (3.66), back towards the WC wall, facing the TV on the
+// opposite (south) wall with a long floor cabinet under it. Clear of the two cross-routes:
+// living<->kitchen doors at z 1.7-2.7 (sofa back starts at 2.85) and patio<->garden doors at z 5.0-6.1 (cabinet starts at 6.45).
+const SD=0.99, SM=0.89, LA=SD+3*SM, SXC=(LX1+LT+15.85)/2, SZ0=2.85, xa=SXC-LA/2, xb=SXC+LA/2;
+let sofaRects=[[xa,xb,SZ0,SZ0+SD],[11.15,15.85,6.5,6.9]], sofaRectsFront=[];
+// ---- front room (with the stairs): round table for four by the street window; alcove cupboard with sliding doors
+{const mW=std(0xd6bf9a,0.6), mW2=std(0x9c8566,0.6), tx=-1.1, tz=0.95;   // 1.2 m round table, towards the stairs, close to the party wall
+ const top=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,0.04,32),mW); top.position.set(tx,0.74,tz); top.castShadow=top.receiveShadow=true; scene.add(top);
+ const ped=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.7,12),mW2); ped.position.set(tx,0.37,tz); ped.castShadow=true; scene.add(ped);
+ const foot=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.3,0.03,24),mW2); foot.position.set(tx,0.015,tz); scene.add(foot);
+ for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4, cx=tx+Math.cos(a)*0.8, cz=tz+Math.sin(a)*0.8, g=new THREE.Group();
+   const seat=new THREE.Mesh(new THREE.BoxGeometry(0.44,0.04,0.44),mW2); seat.position.y=0.45; g.add(seat);
+   const back=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.42,0.44),mW2); back.position.set(0.2,0.68,0); g.add(back);
+   for(const [dx,dz] of [[-0.19,-0.19],[-0.19,0.19],[0.19,-0.19],[0.19,0.19]]){const l=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.45,0.03),mW2);l.position.set(dx,0.225,dz);g.add(l);}
+   g.position.set(cx,0,cz); g.rotation.y=-a; g.traverse(o=>{if(o.isMesh)o.castShadow=true;}); scene.add(g);}
+ // alcove cupboard: full width of the alcove, 0.6 deep, 2.4 high; two sliding doors, both pushed to one side
+ const x0=fx(4.0)+0.06, x1=ALX-0.04, z0=AL1-0.6, z1=AL1, H=2.4, mid=(x0+x1)/2, mI=std(0xc9b48f,0.7);
+ P(x0,x1,z0+0.02,z1,0,0.06,mW2); P(x0,x1,z0,z1,H-0.05,H,mW); P(x0,x0+0.03,z0,z1,0,H,mW); P(x1-0.03,x1,z0,z1,0,H,mW);
+ P(x0,x1,z1-0.02,z1,0.06,H-0.05,mI);                                                // back
+ P(mid-0.015,mid+0.015,z0+0.04,z1,0.06,H-0.05,mW);                                   // centre divider
+ // closed half (behind the doors): shelves
+ for(const y of [0.5,0.95,1.4,1.85]) P(x0+0.03,mid-0.015,z0+0.08,z1-0.02,y,y+0.02,mW);
+ // open half: coats — hat shelf, hanging rail with coats, shoe shelf
+ P(mid+0.015,x1-0.03,z0+0.05,z1-0.02,1.88,1.9,mW);
+ P(mid+0.015,x1-0.03,z0+0.29,z0+0.31,1.76,1.78,std(0x9a9da0,0.3));
+ P(mid+0.015,x1-0.03,z0+0.05,z1-0.02,0.18,0.2,mW);
+ {let seed=9;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+  const cc=[0x4a4f55,0x8a6e52,0x2f3236,0xb3a58c,0x6b7a6e,0x7a3f2e,0x9aa3a8];
+  for(let x=mid+0.06;x<x1-0.1;x+=0.1+rnd()*0.04){const L=0.8+rnd()*0.35;P(x,x+0.07+rnd()*0.04,z0+0.07,z0+0.53,1.76-L,1.76,std(cc[Math.floor(rnd()*cc.length)],0.95));}
+  for(let x=mid+0.05;x<x1-0.2;x+=0.17){P(x,x+0.12,z0+0.12,z0+0.4,0.2,0.3,std([0x3b3530,0x6e5a44,0x2b2b2b][Math.floor(rnd()*3)],0.7));}
+  for(let x=mid+0.05;x<x1-0.2;x+=0.22){const h=0.12+rnd()*0.08;P(x,x+0.18,z0+0.1,z0+0.4,1.9,1.9+h,std([0xb7b0a2,0x8f9a9e,0x9b8573][Math.floor(rnd()*3)],0.9));}}
+ // doors: rear track and front track, both slid over the left half
+ P(x0+0.03,mid+0.01,z0+0.045,z0+0.065,0.08,H-0.07,mW);
+ P(x0+0.06,mid+0.04,z0+0.01,z0+0.03,0.08,H-0.07,mW); P(mid-0.01,mid+0.04,z0+0.005,z0+0.035,0.9,1.3,mW2);   // front door + pull
+ P(x0,x1,z0,z0+0.075,H-0.07,H-0.05,mW2); P(x0,x1,z0,z0+0.075,0.06,0.08,mW2);         // tracks
+ // top cupboards up to the ceiling, hinged doors
+ {const C=3.33; P(x0,x1,z0,z1,H,C,mW); P(mid-0.004,mid+0.004,z0-0.006,z0,H+0.03,C-0.03,mW2); P(x0+0.02,x1-0.02,z0-0.006,z0,H,H+0.012,mW2);
+  for(const x of [mid-0.08,mid+0.05]) P(x,x+0.03,z0-0.03,z0,H+0.06,H+0.1,mW2);}
+ sofaRectsFront=[[tx-1.05,tx+1.05,tz-1.05,tz+1.05],[x0,x1,z0,z1]];}
+// ---- living room (the long room): lounge at the hall end, long dining table at the dining-room end.
+// Kept clear: the route from the hall doorway (west, z 2.45-3.30) along the patio side to the dining doorway
+// (east, z 1.75-2.65), and both pairs of patio doors.
+{const mL=std(0xbdb5a6,0.95), mL2=std(0xa9a192,1), mW=std(0xd6bf9a,0.6), mW2=std(0x9c8566,0.6);
+ // two 3-seat sofas facing each other across a coffee table (sofa 2.10 x 0.90, back 0.78)
+ const SZa=0.15, SL=2.10, SDp=0.90;
+ const sofa=(x0,x1,backAtLow)=>{const bx=backAtLow?[x0,x0+0.2]:[x1-0.2,x1];
+   P(x0,x1,SZa,SZa+SL,0,0.40,mL); P(bx[0],bx[1],SZa,SZa+SL,0,0.78,mL);
+   P(x0,x1,SZa,SZa+0.18,0,0.62,mL); P(x0,x1,SZa+SL-0.18,SZa+SL,0,0.62,mL);
+   const cx0=backAtLow?x0+0.2:x0, cx1=backAtLow?x1:x1-0.2;
+   for(let i=0;i<3;i++){const z=SZa+0.18+i*(SL-0.36)/3; P(cx0,cx1,z+0.005,z+(SL-0.36)/3-0.005,0.40,0.47,mL2);}
+   sofaRects.push([x0,x1,SZa,SZa+SL]);};
+ sofa(2.62,2.62+SDp,true);                                   // back to the hall wall, facing east
+ sofa(5.22,5.22+SDp,false);                                  // facing west
+ P(3.97,4.77,0.55,1.85,0.36,0.40,mW); for(const [x,z] of [[4.0,0.58],[4.7,0.58],[4.0,1.78],[4.7,1.78]]) P(x,x+0.04,z,z+0.04,0,0.36,mW2);
+ sofaRects.push([3.97,4.77,0.55,1.85]);
+ P(2.95,5.9,0.05,2.35,0,0.006,std(0xcfc8ba,1));             // rug
+ // dining table 3.00 x 1.00 under the beam end: 5 chairs each side + one at each end = 12
+ const TX0=6.95, TX1=9.95, TZ0=0.80, TZ1=1.80;
+ P(TX0,TX1,TZ0,TZ1,0.71,0.75,mW); for(const x of [TX0+0.05,TX1-0.1]) for(const z of [TZ0+0.05,TZ1-0.1]) P(x,x+0.05,z,z+0.05,0,0.71,mW2);
+ sofaRects.push([TX0,TX1,TZ0,TZ1]);
+ const chair=(cx,cz,face)=>{P(cx-0.22,cx+0.22,cz-0.22,cz+0.22,0.42,0.46,mW2);
+   const [bx0,bx1,bz0,bz1]= face==='s'?[cx-0.22,cx+0.22,cz-0.22,cz-0.19]: face==='n'?[cx-0.22,cx+0.22,cz+0.19,cz+0.22]: face==='e'?[cx-0.22,cx-0.19,cz-0.22,cz+0.22]:[cx+0.19,cx+0.22,cz-0.22,cz+0.22];
+   P(bx0,bx1,bz0,bz1,0.46,0.9,mW2); for(const dx of [-0.2,0.18]) for(const dz of [-0.2,0.18]) P(cx+dx,cx+dx+0.02,cz+dz,cz+dz+0.02,0,0.42,mW2);};
+ for(let i=0;i<5;i++){const cx=TX0+0.3+i*0.6; chair(cx,TZ0-0.25,'s'); chair(cx,TZ1+0.25,'n');}
+ chair(TX0-0.25,(TZ0+TZ1)/2,'e'); chair(TX1+0.25,(TZ0+TZ1)/2,'w');}
+{const mS=std(0xa4532a,0.95), mSe=std(0x6e3518,1), bt=0.22, ar=0.22, zf=SZ0+SD;
+ P(xa,xb,SZ0,zf,0,0.40,mS);                                   // base
+ P(xa,xb,SZ0,SZ0+bt,0,0.77,mS);                               // back (towards the WC)
+ P(xa,xa+ar,SZ0,zf,0,0.77,mS); P(xb-ar,xb,SZ0,zf,0,0.77,mS);  // arms
+ P(xa+ar,xb-ar,SZ0+bt,zf,0.40,0.45,mS);                       // seat cushions
+ for(let i=1;i<4;i++){const x=xa+SD+SM*(i-1)+(i>0?0:0); P(x-0.004,x+0.004,SZ0+bt,zf,0.05,0.455,mSe);}
+ for(let x=xa+ar+0.1;x+0.62<xb-ar-0.05;x+=0.80) P(x,x+0.62,SZ0+bt,SZ0+bt+0.16,0.45,0.75,mS);}
+// TV wall: built-in floor-to-ceiling bookshelf across the whole south wall (40 cm deep, stays clear of the
+// patio<->garden route), closed base cupboards, and a central opening sized for a TV up to 100" (2.21 x 1.25 m + margin)
+{const mWd=std(0xe2cda8,0.6), mWd2=std(0xcfb48c,0.65); const U0=11.15, U1=15.85, Z0=6.5, Z1=6.9, TOP=DIN, t=0.025, B=0.5;
+ const VW=2.40, VH=1.45, VX0=SXC-VW/2, VX1=SXC+VW/2, VY0=0.75, VY1=VY0+VH;     // TV opening
+ P(U0,U1,Z0,Z1,0,B,mWd);                                                          // base cupboards
+ for(let x=U0+0.5875;x<U1-0.1;x+=0.5875) P(x-0.003,x+0.003,Z0-0.006,Z0,0.06,B-0.04,mDark);
+ P(U0,U1,Z0,Z1,TOP-0.06,TOP,mWd);                                                 // top
+ const verts=[U0,U0+0.5875,VX0,VX1,U1-0.5875,U1];                               // full-height uprights
+ for(const x of verts) P(Math.max(U0,x-t/2),Math.min(U1,x+t/2),Z0,Z1,B,TOP,mWd);
+ for(let y=B+0.36;y<TOP-0.15;y+=0.36){                                           // shelves
+   P(U0,VX0,Z0,Z1,y,y+t,mWd); P(VX1,U1,Z0,Z1,y,y+t,mWd);
+   if(y>VY1+0.05) P(VX0,VX1,Z0,Z1,y,y+t,mWd);}
+ for(const x of [SXC]) P(x-t/2,x+t/2,Z0,Z1,VY1,TOP,mWd);                     // centre upright above the TV
+ P(VX0,VX1,Z0,Z1,VY0-t,VY0,mWd); P(VX0,VX1,Z0,Z1,VY1,VY1+t,mWd);                   // opening sill and head
+ P(VX0,VX1,Z1-0.02,Z1,VY0,VY1,mWd2);                                              // back panel behind the TV
+ // fill the shelves: books (instanced), a few lying in stacks, vases and small objects
+ {const comps=[], ys=[]; for(let y=B+0.36;y<TOP-0.15;y+=0.36) ys.push(y);
+  const lv=[B,...ys], cols=[[U0+t/2,U0+0.5875-t/2],[U0+0.5875+t/2,VX0-t/2],[VX1+t/2,U1-0.5875-t/2],[U1-0.5875+t/2,U1-t/2]];
+  for(let i=0;i<lv.length;i++){const y0=lv[i]+(i?t:0), y1=(i+1<lv.length?lv[i+1]:TOP-0.06);
+    for(const [a,b] of cols) comps.push([a,b,y0,y1]);
+    if(lv[i]>=VY1) for(const [a,b] of [[VX0+t/2,SXC-t/2],[SXC+t/2,VX1-t/2]]) comps.push([a,b,y0+(lv[i]===VY1?t:0),y1]);}
+  comps.push([VX0+t/2,SXC-t/2,VY1+t,ys.find(y=>y>VY1)||TOP-0.06],[SXC+t/2,VX1-t/2,VY1+t,ys.find(y=>y>VY1)||TOP-0.06]);
+  let seed=11; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+  const pal=[0x7d6b5d,0xa39382,0x5e6b73,0x8c7b6b,0xc2b59b,0x6f5f4f,0x9a8f80,0x4f5a57,0xb8a48a,0x7a6e63,0xa0866b,0x3f4a52,0xc9bfae,0x8a5a44,0x6b7a66];
+  const books=[], vases=[], objs=[];
+  for(const [a,b,y0,y1] of comps){const h=y1-y0; if(h<0.12||b-a<0.12) continue; let x=a+0.01;
+    while(x<b-0.03){const r=rnd();
+      if(r<0.66){let n=3+Math.floor(rnd()*9);const hb=h*(0.62+rnd()*0.28),lean=rnd()<0.15;
+        while(n-->0&&x<b-0.025){const w=0.018+rnd()*0.03,hh=Math.min(h-0.02,hb*(0.85+rnd()*0.25)),d=0.17+rnd()*0.07;
+          books.push([x,y0,w,hh,d,pal[Math.floor(rnd()*pal.length)]]);x+=w+0.002;}}
+      else if(r<0.76){const n=3+Math.floor(rnd()*4),w=Math.min(0.22+rnd()*0.08,b-x-0.01);if(w<0.15){x+=0.05;continue;}
+        let yy=y0;for(let k=0;k<n&&yy<y1-0.06;k++){const th=0.025+rnd()*0.025;books.push([x,yy,w,th,0.2+rnd()*0.05,pal[Math.floor(rnd()*pal.length)]]);yy+=th;}
+        if(rnd()<0.5&&yy<y1-0.12) objs.push([x+w/2,yy,0.05,0xd9d2c4,'s']); x+=w+0.03;}
+      else if(r<0.88){const rad=0.035+rnd()*0.035,hh=Math.min(h-0.03,0.14+rnd()*0.17);if(x+2*rad>b-0.01){x+=0.05;continue;}
+        vases.push([x+rad,y0,rad,hh,[0xe8e2d6,0xb5653f,0x4b4f52,0x9fae9a,0xd8c7a8][Math.floor(rnd()*5)]]);x+=2*rad+0.04;}
+      else if(r<0.93){const w=0.08+rnd()*0.08;objs.push([x+w/2,y0,w/2,[0x5a5148,0xcfc6b5,0x8e7d68][Math.floor(rnd()*3)],'b']);x+=w+0.03;}
+      else x+=0.06+rnd()*0.12;}}
+  const zb=Z1-0.03, tmp=new THREE.Object3D(), col=new THREE.Color();
+  const im=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),std(0xffffff,0.8),books.length);
+  books.forEach(([x,y,w,h,d,c],i)=>{tmp.position.set(x+w/2,y+h/2,zb-d/2);tmp.scale.set(w,h,d);tmp.updateMatrix();im.setMatrixAt(i,tmp.matrix);im.setColorAt(i,col.setHex(c));});
+  im.castShadow=im.receiveShadow=true; scene.add(im);
+  const vm=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.75,1,1,14),std(0xffffff,0.45),vases.length);
+  vases.forEach(([x,y,r,h,c],i)=>{tmp.position.set(x,y+h/2,zb-0.12);tmp.scale.set(r,h,r);tmp.updateMatrix();vm.setMatrixAt(i,tmp.matrix);vm.setColorAt(i,col.setHex(c));});
+  vm.castShadow=true; scene.add(vm);
+  for(const [x,y,r,c,k] of objs){const o=new THREE.Mesh(k==='s'?new THREE.SphereGeometry(r,12,8):new THREE.BoxGeometry(2*r,r*1.2,2*r),std(c,0.6));
+    o.position.set(x,y+(k==='s'?r:r*0.6),zb-0.12);o.castShadow=true;scene.add(o);}}
+ // LG 86" NANO80 (2025): 1927 x 1104 x 60 mm, centred in the opening
+ const tw=1.927,th=1.104,xc=SXC,yc=(VY0+VY1)/2;
+ P(xc-tw/2,xc+tw/2,Z1-0.08,Z1-0.02,yc-th/2,yc+th/2,std(0x1c1c1e,0.5));
+ P(xc-tw/2+0.008,xc+tw/2-0.008,Z1-0.082,Z1-0.08,yc-th/2+0.012,yc+th/2-0.008,new THREE.MeshStandardMaterial({color:0x07090c,roughness:0.12,metalness:0.2}));}
+// south wall with two pairs of French doors to the patio
+{let x=LX0-0.02;for(const[a,b] of LD){P(x,a,LZ,LZ+LT,0,H1,mWall,p=>p.z>LZ);P(a,b,LZ,LZ+LT,2.7,H1,mWall,p=>p.z>LZ);
+  for(const zz of [LZ+0.03,LZ+LT-0.03]) for(const xx of [a,b-0.05]) P(xx,xx+0.05,zz-0.025,zz+0.025,0,2.7,mDoor,p=>p.z>LZ); x=b;}
+ P(x,LX1+LT,LZ,LZ+LT,0,H1,mWall,p=>p.z>LZ);}
+// east wall with doorway
+P(LX1,LX1+LT,0,LE0,0,H1,mWall,p=>p.x>LX1); P(LX1,LX1+LT,LE1,LZ,0,H1,mWall,p=>p.x>LX1); P(LX1,LX1+LT,LE0,LE1,2.3,H1,mWall,p=>p.x>LX1); P(LX1,LX1+LT,0,LZ,H1,SL,mWall,p=>p.x>LX1);
+
+// patio enclosure: back party wall, side walls
+P(fx(PZ)-0.3,23.9,PZ,PZ+0.3,0,4.6,mWall,p=>p.z>PZ);                        // back party wall, whole length
+
+// hall south wall with double door to the 0.90 corridor
+P(0,DR0,SW,SW1,0,H1,mWall); P(DR1,W,SW,SW1,0,H1,mWall); P(DR0,DR1,SW,SW1,2.6,H1,mWall);
+
+
+// ================= rest of the house (neutral materials; from Planta Baja / Planta Alta at 1:75) =================
+// wall along z (constant x band) or along x (constant z band) with openings [a,b,headHeight]
+function wz(x0,x1,z0,z1,y0,y1,ops=[],m=mN,tag){let c=z0;for(const[a,b,h] of ops){if(a>c)P(x0,x1,c,a,y0,y1,m,tag);if(y0+h<y1)P(x0,x1,a,b,y0+h,y1,m,tag);c=b;}if(c<z1)P(x0,x1,c,z1,y0,y1,m,tag);}
+function wx(z0,z1,x0,x1,y0,y1,ops=[],m=mN,tag){let c=x0;for(const[a,b,h] of ops){if(a>c)P(c,a,z0,z1,y0,y1,m,tag);if(y0+h<y1)P(a,b,z0,z1,y0+h,y1,m,tag);c=b;}if(c<x1)P(c,x1,z0,z1,y0,y1,m,tag);}
+const G0=[], G1=[], G2=[], G3=[], G4=[];   // walkable: ground, landing/studio, bedroom 01, suite, kitchen terrace                                   // walkable rectangles, ground and upper
+const UF=H1, UC=6.92;                                 // studio floor (landing level), studio / suite ceiling
+// ---- ground: entrance hall (continues the 0.90 corridor), street vestibule, back room, second stair
+G0.push([2.3,2.95,4.7,6.3],[2.8,3.3,4.7,5.25],[-1.05,W+0.05,SW1,5.95],[-3.0,-1.25,4.55,5.95],[-1.3,-1.0,4.95,5.55],[-3.0,2.3,6.05,8.4],[2.25,2.95,7.5,8.4]);
+boardFloor(CX0,W,SW1,5.95,false); boardFloor(W,PX0-0.2,4.58,5.95,false); boardFloor(PX0-0.2,PX0,4.55,5.95,false);
+P(fx(5.2)+0.02,-1.25,TZ,5.95,0,0.003,mNF); P(-3.2,2.3,6.05,8.4,0,0.003,mNF);
+wz(-1.25,-1.05,TZ,5.95,0,DL,[[4.95,5.55,2.2]]);                                    // vestibule / hall wall with door
+wx(5.95,6.05,fx(6),W+T,0,DL,[[2.45,2.93,2.2]]);                                    // wall to the back room (door to stair foot)
+wz(2.3,2.45,6.05,PZ,0,DL,[[7.5,8.3,2.2]]);                                         // back room / stair wall
+// patio west wall (back of the entrance hall), two storeys: glazed screen from the hall (door + fixed frosted panel,
+// frosted transom with a stained-glass border), small half-glazed door at the far end, 6-pane window upstairs
+wz(PX0-0.2,PX0,LZ+LT,PZ,0,DL,[[4.55,5.95,2.65],[7.6,8.3,2.1]],mWall);
+wz(PX0-0.2,PX0,LZ+LT,PZ,DL,DC+0.2,[[6.0,6.9,2.15]],mWall); P(PX0-0.2,PX0,6.0,6.9,DL,DL+0.9,mWall);
+{const mFr=std(0x4a4038,0.6), mFrost=new THREE.MeshStandardMaterial({color:0xe9eeee,roughness:0.35,transparent:true,opacity:0.72}),
+       mSt=std(0x9a2c34,0.5), x0=PX0-0.12, x1=PX0-0.08, tag=undefined;
+ // fixed panel (south): solid dado, frosted glass above
+ P(x0,x1,5.3,5.95,0,0.95,mN,tag); P(x0,x1,5.32,5.93,0.95,2.0,mFrost,tag); P(x0-0.01,x1+0.01,5.6,5.63,0.95,2.0,mFr,tag);
+ // transom: frosted panes, stained-glass border along the top and down the door-side jamb
+ P(x0,x1,4.57,5.93,2.05,2.5,mFrost,tag); P(x0,x1,4.57,5.93,2.53,2.63,mSt,tag); P(x0,x1,4.55,4.62,0.1,2.63,mSt,tag);
+ for(const z of [4.55,5.28,5.93]) P(x0-0.01,x1+0.01,z,z+0.03,0,2.65,mFr,tag);
+ for(const y of [0.95,2.0,2.05,2.5]) P(x0-0.01,x1+0.01,4.55,5.96,y,y+0.03,mFr,tag);
+ for(const z of [4.99,5.45]) P(x0-0.01,x1+0.01,z,z+0.02,2.05,2.5,mFr,tag);
+ // door leaf (north), standing open into the hall: frosted upper half, timber lower
+ P(2.2,PX0-0.15,4.62,4.66,0,0.95,mFr,tag); P(2.2,PX0-0.15,4.62,4.66,0.95,2.0,mFrost,tag); P(2.2,PX0-0.15,4.615,4.665,1.98,2.0,mFr,tag);
+ // small door at the far end: four lights over a solid panel
+ P(x0,x1,7.62,8.28,0,1.0,mFr,tag); P(x0,x1,7.62,8.28,1.0,2.1,mFrost,tag);
+ P(x0-0.01,x1+0.01,7.94,7.96,1.0,2.1,mFr,tag); P(x0-0.01,x1+0.01,7.62,8.28,1.53,1.56,mFr,tag);
+ // upstairs window, six panes
+ P(x0,x1,6.0,6.9,DL+0.9,DL+2.15,mFrost,tag);
+ P(x0-0.01,x1+0.01,6.435,6.465,DL+0.95,DL+2.1,mFr,tag);
+ for(const y of [DL+1.33,DL+1.71]) P(x0-0.01,x1+0.01,6.0,6.9,y,y+0.03,mFr,tag);}
+P(fx(8.4),2.3,6.05,PZ,2.54,DL,mN,'ceil'); P(fx(6),-1.05,TZ,6.05,2.54,DL,mN,'ceil');   // garage (h 2.40) and vestibule ceilings = bedroom 01 floor
+P(2.3,PX0-0.2,6.05,PZ,2.54,DL,mN,'ceil');
+
+// ================= street facade (after the front elevation render) =================
+// left bay: front room window in a moulded panel, diamond panel above; centre bay: street door with transom,
+// vertical diamond and roundel; right bay: garage roller door, window above, stepped parapet. Terrazzo plinth,
+// oxidised-orange joinery, and the stair-hall volume above clad in oxidised-orange corrugated metal with a window.
+{const mG=std(0x9e5530,0.6), PL=1.0, PT1=6.0, PT2=6.3, n=Math.hypot(1,SK), ZE=PZ+0.3;
+ const mTz=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#8e8a85';g.fillRect(0,0,128,128);
+   for(let i=0;i<900;i++){const v=Math.random();g.fillStyle=v<.4?'#6f6b67':v<.8?'#a9a49d':'#c9c2b6';g.fillRect(Math.random()*128,Math.random()*128,1+Math.random()*2.5,1+Math.random()*2);}
+   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(6,1);return new THREE.MeshStandardMaterial({map:t,roughness:0.8});})();
+ // box on the street side: off = distance out from the inner face, d = thickness
+ const fb=(z0,z1,y0,y1,off,d,m)=>{const zm=(z0+z1)/2,len=Math.hypot(z1-z0,SK*(z1-z0));
+   const o=new THREE.Mesh(new THREE.BoxGeometry(d,y1-y0,len),m);o.position.set(fx(zm)-(off+d/2)/n,(y0+y1)/2,zm-SK*(off+d/2)/n);
+   o.rotation.y=Math.atan2(-SK,1);o.castShadow=o.receiveShadow=true;scene.add(o);walls.push({o,hide:p=>p.x<fx(p.z),g:'Street'});return o;};
+ const rel=(z0,z1,y0,y1,d=0.03,m=mFac)=>fb(z0,z1,y0,y1,T,d,m);                  // relief on the outer face
+ const frame=(z0,z1,y0,y1,w=0.07)=>{rel(z0,z1,y0,y0+w);rel(z0,z1,y1-w,y1);rel(z0,z0+w,y0,y1);rel(z1-w,z1,y0,y1);};
+ const diamond=(zc,yc,hw,hh,w=0.08)=>{const pts=[[hw,0],[0,hh],[-hw,0],[0,-hh],[hw,0]];
+   for(let i=0;i<4;i++){const [u1,v1]=pts[i],[u2,v2]=pts[i+1],L=Math.hypot(u2-u1,v2-v1);
+     const grp=new THREE.Group();grp.position.set(fx(zc)-(T+0.03)/n,yc,zc-SK*(T+0.03)/n);grp.rotation.y=Math.atan2(-SK,1);
+     const b=new THREE.Mesh(new THREE.BoxGeometry(0.06,w,L+w),mFac);b.castShadow=true;b.position.set(0,(v1+v2)/2,(u1+u2)/2);b.rotation.x=Math.atan2(-(v2-v1),u2-u1);
+     grp.add(b);scene.add(grp);}};
+ // wall body with openings: front room window 1.15-3.15, door 4.75-5.75, garage 6.15-8.2, upstairs window 6.55-7.8
+ facade(-T,1.15,0,PT1); facade(1.15,3.15,0,PL); facade(1.15,3.15,2.75,PT1); facade(3.15,4.75,0,PT1);
+ facade(4.75,5.75,2.75,PT1); facade(5.75,6.15,0,PT1); facade(6.15,8.2,2.2,4.0); facade(6.15,6.55,4.0,5.15); facade(7.8,8.2,4.0,5.15);
+ facade(6.15,8.2,5.15,PT2); facade(8.2,ZE,0,PT2); facade(5.75,6.15,PT1,PT2);
+ // stepped parapet over the garage bay
+ facade(6.3,8.05,PT2,PT2+0.22); facade(6.6,7.75,PT2+0.22,PT2+0.44); facade(6.9,7.45,PT2+0.44,PT2+0.66);
+ // plinth, pilasters, cornice band
+ for(const [a,b] of [[-T,4.75],[5.75,6.15],[8.2,ZE]]) fb(a,b,0,PL,T,0.03,mTz);
+ rel(-T,0.42,PL,PT1,0.05); rel(3.7,4.2,PL,PT1,0.05); rel(5.55,6.0,PL,PT2,0.05); rel(-T,5.75,PT1-0.22,PT1,0.04);
+ // left bay: moulded frames, horizontal diamond, window (4 lights, green)
+ frame(0.75,3.45,PL-0.05,3.15); frame(0.75,3.45,3.55,5.2); diamond(2.1,4.375,1.05,0.42);
+ fb(1.15,3.15,PL,2.75,T/2-0.02,0.04,mGlass);
+ for(const z of [1.15,1.64,2.13,2.62,3.09]) fb(z,z+0.06,PL,2.75,T/2-0.04,0.08,mG); fb(1.15,3.15,PL,PL+0.06,T/2-0.04,0.08,mG); fb(1.15,3.15,2.69,2.75,T/2-0.04,0.08,mG);
+ // centre bay: green door with transom, vertical diamond, roundel
+ fb(4.75,5.75,0,2.3,T/2-0.03,0.05,mG); fb(4.75,5.75,2.3,2.75,T/2-0.02,0.03,mGlass); fb(4.75,5.75,2.3,2.36,T/2-0.04,0.08,mG); fb(4.75,5.75,2.69,2.75,T/2-0.04,0.08,mG);
+ fb(4.95,4.99,1.0,1.4,T/2+0.02,0.03,std(0xb8bcbf,0.4));
+ diamond(5.0,4.45,0.42,0.85);
+ {const zc=5.0,r=0.15,c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,0.04,24),mFac);c.rotation.z=Math.PI/2;c.position.set(fx(zc)-(T+0.02)/n,3.3,zc-SK*(T+0.02)/n);scene.add(c);}
+ // right bay: green roller garage door, upstairs window (2 lights)
+ {const c=document.createElement('canvas');c.width=4;c.height=32;const g=c.getContext('2d');g.fillStyle='#9e5530';g.fillRect(0,0,4,32);g.fillStyle='#7a3f22';g.fillRect(0,0,4,4);
+  const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(1,22);
+  const mR=new THREE.MeshStandardMaterial({map:tx,roughness:0.55});fb(6.15,8.2,0,2.2,T/2-0.03,0.05,[mR,mR,mG,mG,mR,mR]);}   // roller door
+ fb(6.55,7.8,4.0,5.15,T/2-0.02,0.04,mGlass); for(const z of [6.55,7.145,7.74]) fb(z,z+0.06,4.0,5.15,T/2-0.04,0.08,mG); fb(6.55,7.8,4.0,4.06,T/2-0.04,0.08,mG); fb(6.55,7.8,5.09,5.15,T/2-0.04,0.08,mG);
+ // stair-hall volume above the parapet: green corrugated cladding and a window
+ {const c=document.createElement('canvas');c.width=32;c.height=2;const g=c.getContext('2d');for(let i=0;i<32;i++){const v=Math.sin(i/32*Math.PI*2*2);g.fillStyle=`rgb(${160+v*18|0},${88+v*12|0},${50+v*9|0})`;g.fillRect(i,0,1,2);}
+  const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;tx.wrapS=THREE.RepeatWrapping;tx.repeat.set(TZ/0.15,1);
+  const mCor=new THREE.MeshStandardMaterial({map:tx,roughness:0.5,metalness:0.2});
+  const clad=(z0,z1,y0,y1)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(0.04,y1-y0,z1-z0),mCor);o.position.set(-T-0.02,(y0+y1)/2,(z0+z1)/2);o.castShadow=true;scene.add(o);};
+  const TOPV=HT+1.4, WY0=HT+0.05, WY1=HT+1.25;                                                   // volume rises above the stair hall
+  clad(0.05,0.45,H1,TOPV); clad(1.15,TD0,H1,TOPV); clad(TD1,TZ,H1,TOPV); clad(TD0,TD1,H1+2.3,TOPV); clad(0.45,1.15,H1,WY0); clad(0.45,1.15,WY1,TOPV);
+  P(-T-0.04,-0.02,0.45,1.15,WY0,WY1,mGlass); for(const y of [WY0,WY1-0.05]) P(-T-0.05,-T,0.45,1.15,y,y+0.05,mG); for(const z of [0.45,1.1]) P(-T-0.05,-T,z,z+0.05,WY0,WY1,mG);
+  P(-T,W+T,0,0.04,HT,TOPV,mCor); P(-T,W+T,TZ-0.04,TZ,HT,TOPV,mCor); P(W,W+T,0,TZ,HT,TOPV,mCor); P(-T,W+T,0,TZ,TOPV-0.05,TOPV,mN,'ceil');}}                                                          // cladding parapet up to the box top
+// second stair (simple straight flight up to the back rooms upstairs)
+const S2={x0:2.47,x1:2.91,z0:6.05,z1:8.30,n:13};                                    // garage stair: foot at the entrance hall, rising towards the back, up to bedroom 01 (+2.87)
+for(let i=0;i<S2.n;i++){const d=(S2.z1-S2.z0)/S2.n,za=S2.z0+i*d,h=(i+1)*DL/S2.n;P(S2.x0,S2.x1,za,za+d,h-0.04,h,mNF);P(S2.x0,S2.x1,za,za+0.01,h-DL/S2.n,h,mNF);}
+// ---- dining room, guest WC (HM 01), laundry
+G0.push([11.15,15.85,1.65,6.9],[10.75,11.3,LE0+0.05,LE1-0.05],[11.15,12.95,0,1.5],[12.05,12.8,1.4,1.75],[13.05,15.85,0,1.5],
+        [15.75,16.2,0.75,1.4],[15.75,16.2,1.75,2.6],[15.75,16.2,5.05,6.0],[10.75,11.3,5.3,6.05]);
+P(LX1+LT,15.85,0,6.9,0,0.003,mNF);
+wz(LX1,LX1+LT,LZ,6.9,0,DIN,[[5.25,6.1,2.3]]);                                       // patio / dining wall, door
+wx(1.5,1.65,LX1+LT,15.85,0,DIN,[[12.0,12.85,2.1]],mN,p=>p.z<1.5);   // switchable: 'Dining room wall behind the sofa'                                 // WC & laundry / dining wall
+wz(12.95,13.05,0,1.5,0,3.35,[],mN,p=>p.z<1.5);   // WC / laundry divider, switches with the dining wall
+wx(6.9,7.05,LX1,16.05,0,DIN);                                                     // dining south wall: solid, no window to the narrow patio
+wz(15.85,16.05,0,6.9,0,DIN,[[0.7,1.45,2.1],[1.7,2.7,2.3],[5.0,6.05,2.5]]);          // east wall: laundry->kitchen, dining->kitchen, dining->garden
+P(LX1+LT,12.95,0,1.5,3.33,3.35,mN,'ceil'); P(13.05,15.85,0,1.5,3.33,3.35,mN,'ceil'); P(LX1+LT,15.85,1.5,6.9,DIN-0.02,DIN,mN,'ceil');
+// ---- kitchen (beyond the interior frontage line) and garden
+G0.push([LX1-0.2,16.2,7.15,8.3],[16.05,23.5,0.75,3.95],[21.15,22.35,3.8,4.2],[17.55,18.55,3.8,4.2],[16.1,23.5,4.1,8.3],[23.4,24.0,4.15,4.7]);
+G0.push([23.95,GE-0.15,0.15,8.25]);
+P(16.05,23.6,0,3.95,0,0.003,mNF);
+P(16.3,23.5,0.02,0.68,0,0.9,mN); P(19.0,21.05,1.8,2.4,0,0.9,mN);                    // counter run, island
+wx(3.95,4.05,16.05,23.9,0,3.35,[[17.5,18.6,2.9],[21.1,22.4,2.9]]);                                    // kitchen / garden wall, tall French doors
+{const mSh=std(0x3a2620,0.7);                                                          // dark louvred shutters, folded open against the wall
+ for(const [a,b] of [[17.12,17.5],[18.6,18.98],[20.72,21.1],[22.4,22.78]]){P(a,b,4.05,4.1,0,2.9,mSh); for(let y=0.15;y<2.85;y+=0.09) P(a+0.02,b-0.02,4.1,4.115,y,y+0.03,mDark);}
+ for(const [a,b] of [[17.5,18.6],[21.1,22.4]]){P(a+0.02,b-0.02,3.98,4.0,0,2.9,mGlass); P((a+b)/2-0.01,(a+b)/2+0.01,3.97,4.01,0,2.9,mDoor);}}
+wz(23.6,23.9,0,4.05,0,3.35,[[0.8,2.4,2.4]],mN,p=>p.x>23); P(23.7,23.74,0.8,2.4,0.9,2.4,mGlass);
+P(16.05,23.6,0,4.05,3.33,3.35,mN,'ceil');
+// end of the galeria: balustrade (stone balusters between a plinth and a coping) with a gate opening by the kitchen wall,
+// down into the back garden
+{const mSt=std(0xcfc7b4,0.9), G0z=4.05, GZ=4.8;
+ P(23.55,23.95,GZ,GZ+0.3,0,1.25,mSt); P(23.55,23.95,PZ-0.3,PZ,0,1.25,mSt);                // piers
+ P(23.6,23.9,GZ+0.3,PZ-0.3,0,0.42,mSt); P(23.55,23.95,GZ+0.3,PZ-0.3,0.95,1.08,mSt);      // plinth, coping
+ for(let z=GZ+0.42;z<PZ-0.35;z+=0.21) P(23.71,23.79,z,z+0.08,0.42,0.95,mSt);              // balusters
+ }
+// back garden: 12.68 m from the back of the kitchen to the end wall (Cortes, SB_XREF_28 sheet 4). Left empty.
+{const mGr=std(0x66744f,1), mIvy=std(0x56663f,1);
+ P(23.9,GE,-T,PZ+0.3,-0.1,-0.01,mGr);
+ P(23.9,GE+0.3,-T,0,0,4.0,mIvy,p=>p.z<0); P(23.9,GE+0.3,PZ,PZ+0.3,0,4.0,mIvy,p=>p.z>PZ);   // party walls (follow the party wall switches)
+ P(GE,GE+0.3,-T,PZ+0.3,0,4.0,mIvy,p=>p.x>23);}                                          // end wall
+// galeria: steel-pipe pergola with a grape vine over it (h 3.45)
+{const mSt=std(0x2e2f2c,0.5), mVine=new THREE.MeshStandardMaterial({color:0x5f7a3c,roughness:0.95,transparent:true,opacity:0.9});
+ for(const z of [4.8,6.0,7.2]) P(16.4,23.6,z-0.02,z+0.02,3.18,3.22,mSt,'ceil');
+ for(let x=16.6;x<23.6;x+=1.4) P(x-0.02,x+0.02,4.45,PZ,3.18,3.22,mSt,'ceil');
+ P(19.98,20.02,7.18,7.22,0,3.22,mSt); P(22.78,22.82,7.18,7.22,0,3.22,mSt);               // two posts
+ let seed=7; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+ for(let i=0;i<70;i++){const x=16.4+rnd()*7.0, z=4.5+rnd()*3.7, w=0.4+rnd()*0.9, d=0.4+rnd()*0.9;
+   P(x,Math.min(x+w,23.6),z,Math.min(z+d,PZ),3.22+rnd()*0.12,3.26+rnd()*0.12,mVine,'ceil');}}
+// ---- upstairs: studio (with the HE 02 roof ladder), bathroom HM 02, bedroom, bathroom HM 03, back rooms, balcony, terrace
+G1.push([2.3,9.06,3.4,4.35],[4.2,5.3,0.12,3.25],[4.6,5.15,3.15,3.5],[6.2,9.8,0.12,3.25],[7.05,7.75,3.15,3.5],[2.65,3.9,0.12,3.2],[3.15,3.75,3.1,3.5],[3.55,11.05,4.7,5.9],[4.1,6.6,4.35,4.75],[1.17,1.83,4.2,4.65]);
+G3.push([9.82,11.05,3.4,4.35],[11.0,11.4,3.65,4.3],[11.4,15.5,0.12,4.35],[14.7,15.45,4.35,4.75],[11.7,15.4,4.7,6.85],[15.45,15.95,0.4,4.1]);
+G4.push([15.9,23.5,0.12,4.3]);
+G2.push([-3.0,0.9,5.15,8.3],[1.17,3.15,5.55,6.1],[1.17,2.45,6.1,8.3],[0.9,1.2,6.05,6.8],[2.4,2.95,8.1,8.35]);
+// steps: bedroom 01 (+2.87) up to the landing (+3.75), and studio up to the suite (+4.47)
+const S3={x0:1.12,x1:1.88,zLow:5.6,zHigh:4.6,n:5};
+wz(1.9,1.98,4.58,5.6,DL,H1+1.0);                                                      // stair side wall
+for(let i=1;i<=S3.n;i++){const d=(S3.zLow-S3.zHigh)/S3.n,h=DL+i*(H1-DL)/S3.n;P(S3.x0,S3.x1,S3.zLow-i*d,S3.zLow-(i-1)*d,h-0.04,h,mNF);P(S3.x0,S3.x1,S3.zLow-(i-1)*d-0.01,S3.zLow-(i-1)*d,h-(H1-DL)/S3.n,h,mNF);}
+const S4={x0:9.06,x1:9.82,z0:3.3,z1:4.45,n:4};
+for(let i=1;i<=S4.n;i++){const d=(S4.x1-S4.x0)/S4.n,h=UF+i*(SL-UF)/S4.n;P(S4.x0+(i-1)*d,S4.x0+i*d,S4.z0,S4.z1,UF,h,mNF);}
+wx(CZ,CZ+T,0,W,H1,HT,[[1.1,1.9,2.3]],mWall,p=>p.z>CZ);                                // landing back wall, opening to the steps down to bedroom 01
+P(2.57,11.15,0,4.45,UF,UF+0.004,mNF,'ceil'); P(9.82,11.15,3.3,4.45,UF,SL,mNF,'ceil'); P(11.15,15.8,0,7.05,DIN,SL,mNF,'ceil');   // studio floor, suite floor (+4.47)
+P(1.1,3.3,4.58,5.8,2.69,DL,mNF,'ceil');
+wz(4.0,4.1,0,3.3,UF,UC);                                                             // HM 02 / studio
+wx(3.3,3.4,W+T,4.1,UF,UC,[[3.1,3.8,2.1]]);                                           // HM 02 door
+// ESTUDIO split in two (bedroom given the space): office by the stairs, child's bedroom beyond,
+// lit by the glazed side of the planted light well. Both open off the corridor to the suite.
+wz(6.0,6.1,0,3.3,UF,UC);                                                              // office / bedroom partition (solid; desk faces it)
+// office front wall to the corridor: translucent corrugated (fluted) polycarbonate in a thin frame, with a door
+{const c=document.createElement('canvas');c.width=64;c.height=4;const g=c.getContext('2d');
+ for(let i=0;i<64;i++){const v=Math.sin(i/64*Math.PI*2*4);g.fillStyle=`rgb(${210+v*30|0},${216+v*28|0},${218+v*26|0})`;g.fillRect(i,0,1,4);}
+ const mk=w=>{const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.repeat.set(w/0.12,1);
+   return new THREE.MeshStandardMaterial({map:tx,roughness:0.25,transparent:true,opacity:0.62,side:THREE.DoubleSide,depthWrite:false});};
+ const pane=(x0,x1,y0,y1,z)=>{const g2=new THREE.PlaneGeometry(x1-x0,y1-y0),o=new THREE.Mesh(g2,mk(x1-x0));o.position.set((x0+x1)/2,(y0+y1)/2,z);scene.add(o);};
+ pane(4.1,4.5,UF,UC,3.35); pane(5.25,6.0,UF,UC,3.35); pane(4.5,5.25,UF+2.1,UC,3.35);     // fixed panels
+ pane(4.52,5.23,UF,UF+2.08,3.33);                                                       // door leaf
+ const mAl=std(0xb8bcbf,0.4);
+ for(const x of [4.1,4.48,5.25,5.98]) P(x,x+0.03,3.31,3.39,UF,UC,mAl);
+ P(4.1,6.0,3.31,3.39,UF,UF+0.04,mAl); P(4.1,6.0,3.31,3.39,UC-0.04,UC,mAl); P(4.5,5.25,3.31,3.39,UF+2.08,UF+2.12,mAl);}
+wx(3.3,3.4,6.0,9.9,UF,UC,[[7.0,7.8,2.1]]);                                            // bedroom front wall, door
+                              // corridor wall, two doors
+{const mWd=std(0xe2cda8,0.6), mWd2=std(0xcfb48c,0.65), mF=std(0xbdb5a6,0.95), mBl=std(0xd9dcd6,0.9);
+ // office: long bench desk against the bedroom wall, from the party wall to the corridor wall
+ P(5.35,6.02,0.02,3.28,UF+0.71,UF+0.75,mWd); for(const z of [0.04,1.6,3.22]) P(5.4,5.98,z,z+0.04,UF,UF+0.71,mWd2);
+ // storage above the desk: two rows of cabinets plus an open shelf under them
+ P(5.62,6.02,0.02,3.28,UF+1.5,UF+1.525,mWd);
+ for(const [y0,y1] of [[UF+1.85,UF+2.45],[UF+2.45,UF+3.05]]){P(5.62,6.02,0.02,3.28,y0,y1,mWd);
+   for(let z=0.02+0.65;z<3.2;z+=0.65) P(5.615,5.62,z-0.003,z+0.003,y0+0.02,y1-0.02,mWd2); P(5.615,5.62,0.02,3.28,y1-0.003,y1+0.003,mWd2);}
+ // office chair on castors, facing the desk
+ {const mC=std(0x3a3b3d,0.5), mCs=std(0x55575a,0.6), cx=5.0, cz=1.6, g=new THREE.Group();
+  for(let i=0;i<5;i++){const a=i*Math.PI*2/5, leg=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.03,0.04),mC);
+    leg.position.set(Math.cos(a)*0.15,0.07,Math.sin(a)*0.15); leg.rotation.y=-a; g.add(leg);
+    const w=new THREE.Mesh(new THREE.SphereGeometry(0.03,8,6),mC); w.position.set(Math.cos(a)*0.29,0.03,Math.sin(a)*0.29); g.add(w);}
+  const col=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.03,0.36,10),std(0x9a9da0,0.3)); col.position.y=0.26; g.add(col);
+  const seat=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.07,0.48),mCs); seat.position.y=0.48; g.add(seat);
+  const back=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.5,0.44),mCs); back.position.set(-0.24,0.82,0); back.rotation.z=-0.12; g.add(back);
+  const spine=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.3,0.05),mC); spine.position.set(-0.25,0.55,0); g.add(spine);
+  for(const sz of [-0.24,0.24]){const arm=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.03,0.05),mC); arm.position.set(-0.02,0.7,sz); g.add(arm);
+    const post=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.18,0.03),mC); post.position.set(-0.08,0.6,sz); g.add(post);}
+  g.position.set(cx,UF,cz); g.traverse(o=>{if(o.isMesh)o.castShadow=true;}); scene.add(g);}
+ // child's bedroom: single bed on the party wall, bedside table, wardrobe on the partition, small desk, rug
+ P(8.3,9.35,0.05,2.1,UF,UF+0.42,mWd); P(8.33,9.32,0.1,2.05,UF+0.42,UF+0.55,mBl); P(8.3,9.35,0.05,0.1,UF,UF+0.95,mWd);
+ P(8.4,9.25,0.15,0.55,UF+0.55,UF+0.66,std(0xf0eee8,0.9));
+ P(9.4,9.85,0.05,0.45,UF,UF+0.5,mWd2);
+ P(6.1,6.7,0.05,2.0,UF,UF+2.2,mWd); P(6.1,6.71,1.02,1.03,UF+0.05,UF+2.15,mWd2);
+ P(7.1,9.0,1.0,2.6,UF,UF+0.006,std(0xd8cfc0,1));}
+P(9.95,11.15,0,3.0,UF,UF+0.45,std(0x7d8a68,0.95));                                  // planted light well (open to the sky)
+P(9.85,9.95,0,3.05,UF,UC-1.0,mN); P(9.88,9.92,0,3.05,UC-1.0,UC,mGlass);   // child's room: wall with a 1 m window band at the top, onto the light well
+for(const z of [0.02,1.5,3.0]) P(9.86,9.94,z,z+0.03,UC-1.0,UC,std(0x9e5530,0.6)); P(9.84,9.96,0,3.05,UC-1.03,UC-1.0,mN); P(9.95,11.15,3.0,3.05,UF,UC,mGlass);
+wx(4.45,4.6,W+T,11.15,UF,UC,[[3.45,6.8,2.6]]);                                       // studio / balcony wall, sliding glass
+P(3.45,6.8,4.5,4.53,UF,UF+2.6,mGlass);
+wz(11.15,11.3,0,6.95,UF,UC,[[3.6,4.4,2.1+SL-UF]]);                                         // studio / bedroom
+wx(4.45,4.6,11.3,15.6,SL,UC,[[14.6,15.5,2.1]]);                                      // bedroom / dressing & HM 03
+wz(13.45,13.55,4.6,6.0,SL,UC);
+wx(6.95,7.05,11.15,15.6,DIN,UC);
+wz(15.5,15.6,4.6,7.05,DIN,UC);
+wz(15.6,15.8,0,4.45,SL,UC,[[0.3,4.15,2.5]]); P(15.68,15.72,0.3,4.15,SL,SL+2.5,mGlass); P(15.6,15.8,0,4.45,DIN,SL,mN);   // glazing to the terrace
+P(2.57,9.9,0,4.6,UC,UC+0.2,mN,'ceil'); P(9.9,11.15,3.0,4.6,UC,UC+0.2,mN,'ceil'); P(11.15,15.8,0,4.6,UC,UC+0.2,mN,'ceil'); P(11.15,15.6,4.6,7.05,UC,UC+0.2,mN,'ceil');
+// back rooms over the vestibule and back room
+wz(1.0,1.1,4.6,PZ,DL,DC,[[6.0,6.85,2.1]]);
+P(fx(4.6)+0.05,0.98,4.6,5.1,DL,DL+2.4,mN); P(-2.2,-2.19,4.6,5.11,DL+0.05,DL+2.35,mNF);   // built-in wardrobe along the terrace wall
+P(2.6,3.15,4.62,5.55,DL,DL+0.9,mN);                                                  // laundry closet 'L'
+
+P(fx(8.4)-0.3,3.45,PZ,PZ+0.3,DL,DC,mWall,p=>p.z>PZ);
+P(fx(8.4),3.45,4.6,PZ,DC,DC+0.2,mN,'ceil'); P(fx(TZ)-0.1,-T,TZ,TZ+T,DL,H1,mWall,p=>p.z>TZ);   // bedroom 01 ceiling, wall below the front terrace edge
+// balcony HB 01 over the patio, and its rail
+P(3.45,11.15,4.6,6.0,UF-0.2,UF,mNF);
+P(3.45,11.15,5.97,6.0,UF,UF+1.0,mGlass); P(3.45,11.15,5.96,6.01,UF+0.98,UF+1.02,mN);
+// terrace HB 02 on the kitchen roof, and its rail
+P(15.8,23.6,0,4.05,3.35,KT,mNF,'ceil');
+P(15.8,23.6,4.05,4.45,3.25,KT,mN,'ceil');                                              // terrace slab overhangs the galeria
+P(15.8,23.6,4.42,4.45,KT,KT+1.0,mGlass); P(23.57,23.6,0,4.45,KT,KT+1.0,mGlass);
+
+// ---------- stair: folded 10 mm plate, 20 risers of 0.18
+const xL1=0.925,xR0=1.475,zT=0.85,zB=2.44,td=0.265;
+const steps=[];
+for(let k=1;k<=6;k++){const p1=zB-td*(k-1);steps.push([k,0,xL1,p1-td,p1,'z',p1]);}
+steps.push([7,0,xL1,0,zT,'z',zT],[8,xL1,1.2,0,zT,'x',xL1],[9,1.2,xR0,0,zT,'x',1.2],[10,xR0,W,0,zT,'x',xR0]);
+for(let k=11;k<=16;k++){const p0=zT+td*(k-11);steps.push([k,xR0,W,p0,p0+td,'z',p0]);}
+steps.push([17,xR0,W,zB,D,'z',zB],[18,1.2,xR0,zB,D,'x',xR0],[19,xL1,1.2,zB,D,'x',1.2],[20,0,xL1,zB,D,'x',xL1]);
+const t=0.012;
+for(const [n,x0,x1,z0,z1,ax,v] of steps){
+  const h=R*n; P(x0,x1,z0,z1,h-t,h,mBlue);
+  if(ax==='z') P(x0,x1,v-t/2,v+t/2,h-R,h,mBlue); else P(v-t/2,v+t/2,z0,z1,h-R,h,mBlue);
+}
+const treadH=(x,z)=>{for(const s of steps) if(x>=s[1]-1e-6&&x<=s[2]+1e-6&&z>=s[3]-1e-6&&z<=s[4]+1e-6) return R*s[0]; return null;};
+
+function pathPts(cs,ds=0.02){const p=[];for(let i=0;i<cs.length-1;i++){const [a,b]=[cs[i],cs[i+1]];const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(L/ds));for(let j=0;j<n;j++)p.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]);}p.push(cs[cs.length-1]);return p;}
+const smooth=(v,w)=>v.map((_,i)=>{const s=v.slice(Math.max(0,i-w),i+w+1);return s.reduce((a,b)=>a+b,0)/s.length;});
+
+// eye balustrade: 10 mm plate, top 0.90 over pitch line
+{
+  const pts=pathPts([[xL1,zB],[xL1,zT],[xR0,zT],[xR0,zB],[xL1,zB],[0,zB]]);
+  const ctrl=[];for(let k=1;k<=6;k++)ctrl.push([0.265*(k-1),0.18*k]);
+  ctrl.push([1.59,1.35],[1.865,1.62],[2.14,1.89]);for(let k=12;k<=16;k++)ctrl.push([2.14+0.265*(k-11),0.18*k]);
+  ctrl.push([3.73,3.15],[4.005,3.42],[4.28,3.6],[5.3,3.6]);
+  const ip=d=>{if(d<=ctrl[0][0])return ctrl[0][1];for(let i=0;i<ctrl.length-1;i++){const[a,za]=ctrl[i],[b,zb]=ctrl[i+1];if(d>=a&&d<=b)return za+(zb-za)*(d-a)/(b-a);}return ctrl[ctrl.length-1][1];};
+  let d=0;const ds=[0];for(let i=1;i<pts.length;i++){d+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);ds.push(d);}
+  const hs=smooth(ds.map(ip),12);
+  const pos=[],idx=[];
+  pts.forEach(([x,z],i)=>{pos.push(x,Math.max(0,i?hs[i]-0.36:0),z, x,hs[i]+0.9,z);});
+  for(let i=0;i<pts.length-1;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+  const m=mBlue.clone();m.side=THREE.DoubleSide;const o=new THREE.Mesh(g,m);o.castShadow=o.receiveShadow=true;scene.add(o);
+}
+// optional: close the front-room side of the first flight with the same 10 mm plate as the eye
+const encl=(()=>{
+  const pts=pathPts([[0.006,zB],[0.006,0]]);
+  const ctrl=[];for(let k=1;k<=6;k++)ctrl.push([0.265*(k-1),0.18*k]);ctrl.push([1.59,1.26],[2.44,1.26]);
+  const ip=d=>{for(let i=0;i<ctrl.length-1;i++){const[a,za]=ctrl[i],[b,zb]=ctrl[i+1];if(d>=a&&d<=b)return za+(zb-za)*(d-a)/(b-a);}return ctrl[d<=0?0:ctrl.length-1][1];};
+  const hs=smooth(pts.map(([x,z])=>ip(zB-z)),12);
+  const pos=[],idx=[];
+  pts.forEach(([x,z],i)=>{pos.push(x,Math.max(0,i?hs[i]-0.36:0),z, x,hs[i]+0.9,z);});
+  for(let i=0;i<pts.length-1;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+  const m=mBlue.clone();m.side=THREE.DoubleSide;const o=new THREE.Mesh(g,m);o.castShadow=o.receiveShadow=true;o.visible=true;scene.add(o);return o;
+})();
+// wall handrail, tube 22 mm, 50 mm off wall
+{
+  const o=0.05,pts=pathPts([[o,zB-0.05],[o,o],[W-o,o],[W-o,D-o],[xL1+0.05,D-o]]);
+  const hs=smooth(pts.map(([x,z])=>treadH(x,z)??0),22).map(h=>h+0.99);
+  const v=[];for(let i=0;i<pts.length;i+=3)v.push(new THREE.Vector3(pts[i][0],hs[i],pts[i][1]));
+  const c=new THREE.CatmullRomCurve3(v);const g=new THREE.TubeGeometry(c,v.length*2,0.011,6,false);
+  scene.add(new THREE.Mesh(g,mBlue));
+  for(const x of [1.3,1.9,W-0.07]){const h=treadH(x,D-0.1);P(x-0.006,x+0.006,D-0.056,D-0.044,h,h+0.99,mBlue);}
+}
+
+// ---------- lights
+scene.add(new THREE.HemisphereLight(0xfffbf0,0x6b5a40,1.1));
+const sun=new THREE.DirectionalLight(0xfff1dc,1.6);sun.position.set(6,20,12);sun.target.position.set(10.0,1,4.0);
+sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:60});
+scene.add(sun,sun.target);
+const westFill=new THREE.DirectionalLight(0xfff4e6,0.9);westFill.position.set(-25,12,3);scene.add(westFill);   // lights the street facade
+const top=new THREE.PointLight(0xffffff,6,9,1.2);top.position.set(1.2,6.3,1.7);scene.add(top);
+for(const [lx,ly,lz] of [[13.5,3.0,4.0],[19.8,3.0,2.0],[7.0,6.3,2.0],[13.4,6.3,2.2],[-1.0,6.3,6.5],[0.5,3.0,7.2],[0.6,3.0,4.8]]){const l=new THREE.PointLight(0xfff0d8,3.5,7,1.2);l.position.set(lx,ly,lz);scene.add(l);}
+for(const lx of [4.6,8.8]){const l=new THREE.PointLight(0xfff0d8,4,7,1.2);l.position.set(lx,3.0,2.0);scene.add(l);}
+const fr=new THREE.PointLight(0xfff0d8,4,6,1.2);fr.position.set(-1.4,3.0,1.7); fr.castShadow=false;scene.add(fr);
+
+// ---------- walking
+function surface(x,z,feet){
+  if(x>xL1&&x<xR0&&z>zT&&z<zB) return null;
+  if(feet<1&&[...sofaRects,...sofaRectsFront].some(([a,b,c,d])=>x>a-0.15&&x<b+0.15&&z>c-0.15&&z<d+0.15)) return null;
+  const inHall=x>0.12&&x<W-0.12&&z>0.12&&z<SW-0.12;
+  const inFront=(x>fx(z)+0.15&&x<FX1-0.15&&z>0.15&&z<FD-0.15)
+    ||(x>fx(z)+0.15&&x<ALX-0.12&&z>=FD-0.15&&z<AL1-0.12);          // 0.90 alcove
+  const inOpen=x>=FX1-0.15&&x<=0.12&&z>OP0+0.15&&z<OP1-0.15;
+  const inDoor=x>DR0+0.12&&x<DR1-0.12&&z>=SW-0.12&&z<=SW1+0.12;
+  const inCorr=x>CX0+0.12&&x<W-0.12&&z>SW1+0.12-0.24&&z<CZ-0.15&&!(z<SW1&&!inDoor);
+  const inUp=(x>0.12&&x<W-0.12&&z>=SW-0.15&&z<CZ-0.15)
+    ||(x>fx(z)+0.15&&x<-T-0.12&&z>0.15&&z<TZ-0.15)               // terrace
+    ||(x>=-T-0.12&&x<=0.12&&z>TD0+0.1&&z<TD1-0.1);               // terrace door
+  const c=[];
+  const inLiving=x>LX0+0.12&&x<LX1-0.12&&z>0.12&&z<LZ-0.12;
+  const inPatio=(x>PX0+0.12&&x<LX1-0.12&&z>LZ+LT+0.12&&z<PZ-0.12)||LD.some(([a,b])=>x>a+0.1&&x<b-0.1&&z>=LZ-0.15&&z<=LZ+LT+0.15);
+  const inLDoor=x>=W-0.12&&x<=LX0+0.12&&z>ED0+0.1&&z<ED1-0.1;
+  if(inHall||inFront||inOpen||inDoor||inCorr||inLiving||inLDoor||inPatio) c.push(0);
+  if(inHall){const h=treadH(x,z);if(h!=null)c.push(h);}
+  if(inUp) c.push(H1);
+  if(G0.some(([a,b,c_,d])=>x>a&&x<b&&z>c_&&z<d)) c.push(0);
+  if(x>S2.x0&&x<S2.x1&&z>S2.z0&&z<S2.z1) c.push((Math.floor((z-S2.z0)/((S2.z1-S2.z0)/S2.n))+1)*DL/S2.n);
+  if(G1.some(([a,b,c_,d])=>x>a&&x<b&&z>c_&&z<d)) c.push(H1);
+  if(G2.some(([a,b,c_,d])=>x>a&&x<b&&z>c_&&z<d)) c.push(DL);
+  if(G3.some(([a,b,c_,d])=>x>a&&x<b&&z>c_&&z<d)) c.push(SL);
+  if(G4.some(([a,b,c_,d])=>x>a&&x<b&&z>c_&&z<d)) c.push(KT);
+  if(x>S3.x0&&x<S3.x1&&z>S3.zHigh&&z<S3.zLow){const d=(S3.zLow-S3.zHigh)/S3.n;c.push(DL+(Math.floor((S3.zLow-z)/d)+1)*(H1-DL)/S3.n);}
+  if(x>S4.x0&&x<S4.x1&&z>S4.z0+0.1&&z<S4.z1-0.1){const d=(S4.x1-S4.x0)/S4.n;c.push(UF+(Math.floor((x-S4.x0)/d)+1)*(SL-UF)/S4.n);}
+  let best=-1;
+  for(const h of c){
+    if(h<=feet+0.45) best=Math.max(best,h);
+    else if(h-0.3<feet+1.75) return null;      // obstacle at head height
+  }
+  if(best<0||best<feet-0.45) return null;
+  return best;
+}
+const walk={x:-1.9,z:1.75,feet:0,yaw:-Math.PI/2,pitch:0.12,eye:1.6};
+const keys={};let mode='orbit';
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(16.0,1.5,4.0);controls.enableDamping=true;controls.maxDistance=70;
+camera.position.set(3.0,26,32);
+
+function setMode(m){
+  mode=m;controls.enabled=m==='orbit';
+  bOrbit.classList.toggle('on',m==='orbit');bWalk.classList.toggle('on',m==='walk');
+  hint.textContent=m==='orbit'
+    ?'Drag to orbit, pinch or scroll to zoom, right-drag or two fingers to pan. Switch walls on or off under Walls.'
+    :(matchMedia('(pointer:coarse)').matches?'Left thumb to walk, right side to look. The stairs are walkable.':'WASD or arrows to walk, drag to look. The stairs are walkable.');
+  joy.style.display=(m==='walk'&&matchMedia('(pointer:coarse)').matches)?'block':'none';
+}
+let showCeil=true;bCeil.classList.add('on');
+bOrbit.onclick=()=>setMode('orbit');
+bWalk.onclick=()=>setMode('walk');
+bFront.onclick=()=>{Object.assign(walk,{x:-1.9,z:1.75,feet:0,yaw:-Math.PI/2,pitch:0.15});setMode('walk');};
+bTop.onclick=()=>{Object.assign(walk,{x:1.5,z:4.1,feet:H1,yaw:0.15,pitch:-0.5});setMode('walk');};
+bLiv.onclick=()=>{Object.assign(walk,{x:10.3,z:3.2,feet:0,yaw:1.72,pitch:0.02});setMode('walk');};
+bTer.onclick=()=>{Object.assign(walk,{x:-2.0,z:3.2,feet:H1,yaw:-1.9,pitch:0.0});setMode('walk');};
+let showRoof=true; const isRoof=o=>new THREE.Box3().setFromObject(o).min.y>=5;
+bRoof.onclick=()=>{showRoof=!showRoof;bRoof.classList.toggle('on',showRoof);};
+bCeil.onclick=()=>{showCeil=!showCeil;bCeil.classList.toggle('on',showCeil);};
+let lowRes=false;
+const WG=[['Street','Street wall'],['Party','Party wall'],['Back','Back walls'],['East','Hall / living wall'],['LBack','Living room / patio wall'],['LEast','Living room east wall'],['Patio','Back party wall'],['Far','Kitchen / garden end wall'],['Landing','Terrace side, upstairs'],['DinN','Dining wall behind the sofa']];
+let wAuto=false; const wOn={Street:true,Party:false,Back:true,East:true,Landing:true,LBack:true,LEast:true,Patio:false,Far:true,DinN:true};
+function drawWalls(){
+  wallp.innerHTML=`<button data-g="auto" class="${wAuto?'on':''}">Auto</button>`+WG.map(([g,l])=>`<button data-g="${g}" class="${(!wAuto||g==='East')&&wOn[g]?'on':''}">${l}</button>`).join('');
+}
+bWalls.onclick=()=>{wallp.hidden=!wallp.hidden;bWalls.classList.toggle('on',!wallp.hidden);drawWalls();};
+wallp.onclick=e=>{const g=e.target.dataset?.g;if(!g)return;
+  if(g==='auto') wAuto=true;
+  else if(g==='East') wOn.East=!wOn.East;
+  else{ if(wAuto){for(const w of walls) if(w.g!=='East') wOn[w.g]=w.o.visible; wAuto=false;} wOn[g]=!wOn[g]; }
+  drawWalls();};
+// see-through: walls close to the camera (or between the camera and the orbit target) drop to 25% opacity
+const ghostable=[]; let ghostOn=false;
+scene.updateMatrixWorld(true);
+scene.traverse(o=>{if(!o.isMesh||o.parent!==scene||o.material===mBlue||o.material===mGlass||o.material.transparent)return;
+  const bb=new THREE.Box3().setFromObject(o),sz=bb.getSize(new THREE.Vector3());
+  if(sz.y>1.0&&Math.min(sz.x,sz.z)<0.5&&Math.max(sz.x,sz.z)>0.3){o.userData.bb=bb;o.userData.orig=o.material;ghostable.push(o);}});
+const rc=new THREE.Raycaster();
+function ghostPass(){
+  const p=camera.position, hits=new Set();
+  if(ghostOn){
+    for(const o of ghostable) if(o.userData.bb.distanceToPoint(p)<1.6) hits.add(o);
+    if(mode==='orbit'){const dir=controls.target.clone().sub(p),d=dir.length();rc.set(p,dir.normalize());rc.far=d;
+      for(const h of rc.intersectObjects(ghostable,false)) hits.add(h.object);}
+  }
+  for(const o of ghostable){const g=hits.has(o);
+    if(g&&!o.userData.ghost){o.userData.ghost=o.userData.orig.clone();Object.assign(o.userData.ghost,{transparent:true,opacity:0.25,depthWrite:false});}
+    o.material=g?o.userData.ghost:o.userData.orig; o.castShadow=!g;}
+}
+bGhost.onclick=()=>{ghostOn=!ghostOn;bGhost.classList.toggle('on',ghostOn);};
+const upper=[];
+scene.updateMatrixWorld(true);
+scene.traverse(o=>{if(!o.isMesh||o.material===mBlue||o.parent!==scene)return;const bb=new THREE.Box3().setFromObject(o);if(bb.min.y>=2.68&&bb.min.x>-4)upper.push(o);});
+let showUp=true;
+bUp.onclick=()=>{showUp=!showUp;bUp.classList.toggle('on',showUp);};
+bEnc.onclick=()=>{encl.visible=!encl.visible;bEnc.classList.toggle('on',encl.visible);};
+reset.onclick=()=>{setMode('orbit');camera.position.set(3.0,26,32);controls.target.set(16.0,1.5,4.0);controls.update();};
+bRes.onclick=()=>{lowRes=!lowRes;bRes.classList.toggle('on',lowRes);resize();};
+
+addEventListener('keydown',e=>{keys[e.code]=true;});addEventListener('keyup',e=>{keys[e.code]=false;});
+// pointer look + touch joystick
+const drag=new Map();let jx=0,jz=0;
+renderer.domElement.addEventListener('pointerdown',e=>{if(mode!=='walk')return;
+  const isJoy=e.pointerType==='touch'&&e.clientX<innerWidth*0.45;
+  drag.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,joy:isJoy});renderer.domElement.setPointerCapture(e.pointerId);});
+renderer.domElement.addEventListener('pointermove',e=>{const d=drag.get(e.pointerId);if(!d)return;
+  if(d.joy){jx=Math.max(-1,Math.min(1,(e.clientX-d.sx)/50));jz=Math.max(-1,Math.min(1,(e.clientY-d.sy)/50));
+    joy.firstElementChild.style.transform=`translate(${jx*30}px,${jz*30}px)`;}
+  else{walk.yaw-=(e.clientX-d.x)*0.005;walk.pitch=Math.max(-1.3,Math.min(1.3,walk.pitch-(e.clientY-d.y)*0.005));}
+  d.x=e.clientX;d.y=e.clientY;});
+const up=e=>{const d=drag.get(e.pointerId);if(d?.joy){jx=jz=0;joy.firstElementChild.style.transform='';}drag.delete(e.pointerId);};
+renderer.domElement.addEventListener('pointerup',up);renderer.domElement.addEventListener('pointercancel',up);
+
+function stepWalk(dt){
+  let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-jz;
+  let s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+jx;
+  if(keys.ArrowLeft)walk.yaw+=dt*1.8; if(keys.ArrowRight)walk.yaw-=dt*1.8;
+  const sp=1.3*dt, sn=Math.sin(walk.yaw), cs=Math.cos(walk.yaw);
+  const dx=(-sn*f+cs*s)*sp, dz=(-cs*f-sn*s)*sp;
+  for(const [mx,mz] of [[dx,0],[0,dz]]){ if(!mx&&!mz)continue;
+    const nx=walk.x+mx, nz=walk.z+mz;
+    if(walk.feet>2.5&&nx>xL1&&(walk.z-D)*(nz-D)<=0&&walk.z!==nz) continue;   // guard over steps 17-19
+    if(encl.visible&&nz<zB&&walk.x!==nx&&(walk.x-0.006)*(nx-0.006)<=0) continue; // enclosing plate
+    const h=surface(nx,nz,walk.feet); if(h!=null){walk.x=nx;walk.z=nz;walk.feet=h;} }
+  walk.eye+=(walk.feet+1.6-walk.eye)*Math.min(1,dt*10);
+  camera.position.set(walk.x,walk.eye,walk.z);
+  camera.rotation.set(walk.pitch,walk.yaw,0,'YXZ');
+}
+
+function resize(){
+  const s=lowRes?0.4:Math.min(devicePixelRatio,2);
+  renderer.setPixelRatio(s);renderer.setSize(innerWidth,innerHeight,false);
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize);resize();
+
+let last=performance.now();
+renderer.setAnimationLoop(now=>{
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  if(mode==='walk'){stepWalk(dt);camera.updateMatrixWorld();}
+  else controls.update();
+  const p=camera.position, cut=mode==='orbit';
+  for(const w of walls) w.o.visible=(wAuto&&w.g!=='East')?(!cut||!w.hide(p)):wOn[w.g];
+  ghostPass();
+  for(const c of ceilings) c.visible=(c.userData.roof??(c.userData.roof=isRoof(c)))?showRoof:showCeil;
+  for(const o of upper) if(!showUp) o.visible=false; else if(!ceilings.includes(o)&&!walls.some(w=>w.o===o)) o.visible=true;
+  renderer.render(scene,camera);
+});
+setMode('orbit');
+}
+</script>
+</body>
+</html>
