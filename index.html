@@ -459,7 +459,7 @@ for(let i=0;i<S2.ns;i++){const d=(S2.zp-S2.z0)/S2.ns,za=S2.z0+i*d,h=(i+1)*S2.h;P
   const m=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:0.04,bevelEnabled:false}),mNF);m.rotation.x=-Math.PI/2;m.position.y=h-0.04;m.castShadow=m.receiveShadow=true;scene.add(m);
   const [ax,az]=hit(ta),dx=ax-S2.x0,dz=az-S2.zp,len=Math.hypot(dx,dz);                                  // riser along the leading edge
   const r=new THREE.Mesh(new THREE.BoxGeometry(len,S2.h,0.01),mNF);r.position.set(S2.x0+dx/2,h-S2.h/2,S2.zp+dz/2);r.rotation.y=-Math.atan2(dz,dx);scene.add(r);}}
-P(S2.x0,S2.x1,5.95,6.05,DL,DL+1.0,mN);                                                     // 1 m enclosure at the head of the stair opening (north)
+P(S2.x0,S2.x1,5.95,6.05,DL,DL+1.0,mN); P(S2.x0-0.1,S2.x0,5.95,S2.zp,DL,DL+1.0,mN);   // 1 m guard on the hall side, up to the winders                                                     // 1 m enclosure at the head of the stair opening (north)
 // ---- dining room, guest WC (HM 01), laundry
 G0.push([11.15,15.85,1.65,6.9],[10.75,11.3,LE0+0.05,LE1-0.05],[11.15,12.95,0,1.5],[12.05,12.8,1.4,1.75],[13.05,15.85,0,1.5],
         [15.75,16.2,0.75,1.4],[15.75,16.2,1.75,2.6],[15.75,16.2,5.05,6.0],[10.75,11.3,5.3,6.05]);
@@ -505,7 +505,7 @@ P(16.05,23.6,0,4.05,3.33,3.35,mN,'ceil');
 G1.push([2.3,9.06,3.4,4.35],[4.2,5.3,0.12,3.25],[4.6,5.15,3.15,3.5],[6.2,9.8,0.12,3.25],[7.05,7.75,3.15,3.5],[2.65,3.9,0.12,3.2],[3.15,3.75,3.1,3.5],[3.55,11.05,4.7,5.9],[4.1,6.6,4.35,4.75],[1.17,1.83,4.2,4.65]);
 G3.push([9.82,11.05,3.4,4.35],[11.0,11.4,3.65,4.3],[11.4,15.5,0.12,4.35],[14.7,15.45,4.35,4.75],[11.7,15.4,4.7,6.85],[15.45,15.95,0.4,4.1]);
 G4.push([15.9,23.5,0.12,4.3]);
-G2.push([-3.0,0.9,5.15,8.3],[1.17,3.15,5.55,5.95],[1.17,2.5,7.55,8.3],[1.17,2.45,5.95,7.65],[0.9,1.2,6.05,6.8]);
+G2.push([-3.0,0.9,5.15,8.3],[1.17,3.15,5.55,5.95],[1.17,2.5,7.55,8.3],[1.17,2.37,5.95,7.65],[0.9,1.2,6.05,6.8]);
 // steps: bedroom 01 (+2.87) up to the landing (+3.75), and studio up to the suite (+4.47)
 const S3={x0:1.12,x1:1.88,zLow:5.6,zHigh:4.6,n:5};
 wz(1.9,1.98,4.58,5.6,DL,H1+1.0);                                                      // stair side wall
