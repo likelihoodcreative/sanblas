@@ -473,7 +473,16 @@ P(LX1+LT,12.95,0,1.5,3.33,3.35,mN,'ceil'); P(13.05,15.85,0,1.5,3.33,3.35,mN,'cei
 // ---- kitchen (beyond the interior frontage line) and garden
 G0.push([LX1-0.2,16.2,7.15,8.3],[16.05,23.5,0.75,3.95],[21.15,22.35,3.8,4.2],[17.55,18.55,3.8,4.2],[16.1,23.5,4.1,8.3],[23.4,24.0,4.15,4.7]);
 G0.push([23.95,GE-0.15,0.15,8.25]);
-P(16.05,23.6,0,3.95,0,0.003,mNF);
+// kitchen floor: worktop half in the patio's diagonal 8 x 8 in tiles with burgundy in place of the light stone,
+// garden half in the long strip boards
+{const KM=1.97, c=document.createElement('canvas');c.width=c.height=2;const g=c.getContext('2d');
+ g.fillStyle='#652a2b';g.fillRect(0,0,2,2);g.fillStyle='#4a4743';g.fillRect(0,0,1,1);g.fillRect(1,1,1,1);
+ const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
+ tx.magFilter=THREE.NearestFilter;tx.minFilter=THREE.LinearMipmapLinearFilter;tx.anisotropy=8;tx.rotation=Math.PI/4;
+ const t2=0.2032*2, pg=new THREE.PlaneGeometry(23.6-16.05,KM);pg.rotateX(-Math.PI/2);pg.translate((16.05+23.6)/2,0.003,KM/2);
+ const P_=pg.attributes.position,U=pg.attributes.uv;for(let i=0;i<P_.count;i++)U.setXY(i,P_.getX(i)/t2,P_.getZ(i)/t2);
+ const o=new THREE.Mesh(pg,new THREE.MeshStandardMaterial({map:tx,roughness:0.5}));o.receiveShadow=true;scene.add(o);
+ boardFloor(16.05,23.6,KM,3.95,false);}
 wx(3.95,4.05,16.05,23.9,0,3.35,[[17.5,18.6,2.9],[21.1,22.4,2.9]]);                                    // kitchen / garden wall, tall French doors
 {const mSh=std(0x3a2620,0.7);                                                          // dark louvred shutters, folded open against the wall
  for(const [a,b] of [[17.12,17.5],[18.6,18.98],[20.72,21.1],[22.4,22.78]]){P(a,b,4.05,4.1,0,2.9,mSh); for(let y=0.15;y<2.85;y+=0.09) P(a+0.02,b-0.02,4.1,4.115,y,y+0.03,mDark);}
