@@ -63,7 +63,7 @@ const TD0=3.50, TD1=4.32;                      // door from upper landing to ter
 const ED0=2.45, ED1=3.30;                      // doorway hall -> living room
 const LX0=2.59, LX1=10.87, LZ=4.10, LT=0.28;   // living room (4.49 + 3.79), south wall to the patio
 const LD=[[3.98,5.17],[8.26,9.45]];           // patio French doors
-const PX0=3.13, PZ=8.40;                       // open patio south of the living room (to the back party wall)
+const PX0=3.35, PZ=8.40;   // patio-side face of the wall behind the garage stair (stair 0.70 wide, Planta Baja)                       // open patio south of the living room (to the back party wall)
 const LE0=1.75, LE1=2.65;                      // doorway in the living room's east wall
 // levels from SB_XREF_28 (model 0 = NPT +0.15 at the stair foot): bedroom 01 +2.87, suite +4.47, kitchen terrace +4.10
 const GE=23.9+12.68;   // back garden end wall: 12.68 m behind the kitchen (Cortes, sheet 4)
@@ -366,11 +366,11 @@ function wx(z0,z1,x0,x1,y0,y1,ops=[],m=mN,tag){let c=x0;for(const[a,b,h] of ops)
 const G0=[], G1=[], G2=[], G3=[], G4=[];   // walkable: ground, landing/studio, bedroom 01, suite, kitchen terrace                                   // walkable rectangles, ground and upper
 const UF=H1, UC=6.92;                                 // studio floor (landing level), studio / suite ceiling
 // ---- ground: entrance hall (continues the 0.90 corridor), street vestibule, back room, second stair
-G0.push([2.3,2.95,4.7,6.3],[2.8,3.3,4.7,5.25],[-1.05,W+0.05,SW1,5.95],[-3.0,-1.25,4.55,5.95],[-1.3,-1.0,4.95,5.55],[-3.0,2.3,6.05,8.4],[2.25,2.95,7.5,8.4]);
+G0.push([2.3,3.12,4.7,6.3],[3.05,3.5,4.7,5.25],[-1.05,W+0.05,SW1,5.95],[-3.0,-1.25,4.55,5.95],[-1.3,-1.0,4.95,5.55],[-3.0,2.3,6.05,8.4],[2.25,3.12,7.5,8.4]);
 boardFloor(CX0,W,SW1,5.95,false); boardFloor(W,PX0-0.2,4.58,5.95,false); boardFloor(PX0-0.2,PX0,4.55,5.95,false);
 P(fx(5.2)+0.02,-1.25,TZ,5.95,0,0.003,mNF); P(-3.2,2.3,6.05,8.4,0,0.003,mNF);
 wz(-1.25,-1.05,TZ,5.95,0,DL,[[4.95,5.55,2.2]]);                                    // vestibule / hall wall with door
-wx(5.95,6.05,fx(6),W+T,0,DL,[[2.45,2.93,2.2]]);                                    // wall to the back room (door to stair foot)
+wx(5.95,6.05,fx(6),W+T,0,DL,[[2.47,3.15,2.26]]);                                   // v: 2.26 lintel at the garage stair                                    // wall to the back room (door to stair foot)
 wz(2.3,2.45,6.05,PZ,0,DL,[[7.5,8.3,2.2]]);                                         // back room / stair wall
 // patio west wall (back of the entrance hall), two storeys: glazed screen from the hall (door + fixed frosted panel,
 // frosted transom with a stained-glass border), small half-glazed door at the far end, 6-pane window upstairs
@@ -449,7 +449,7 @@ P(2.3,PX0-0.2,6.05,PZ,2.54,DL,mN,'ceil');
   P(-T-0.04,-0.02,0.45,1.15,WY0,WY1,mGlass); for(const y of [WY0,WY1-0.05]) P(-T-0.05,-T,0.45,1.15,y,y+0.05,mG); for(const z of [0.45,1.1]) P(-T-0.05,-T,z,z+0.05,WY0,WY1,mG);
   P(-T,W+T,0,0.04,HT,TOPV,mCor); P(-T,W+T,TZ-0.04,TZ,HT,TOPV,mCor); P(W,W+T,0,TZ,HT,TOPV,mCor); P(-T,W+T,0,TZ,TOPV-0.05,TOPV,mN,'ceil');}}                                                          // cladding parapet up to the box top
 // second stair (simple straight flight up to the back rooms upstairs)
-const S2={x0:2.47,x1:2.91,z0:6.05,z1:8.30,n:13};                                    // garage stair: foot at the entrance hall, rising towards the back, up to bedroom 01 (+2.87)
+const S2={x0:2.48,x1:3.13,z0:6.05,z1:8.30,n:13};                                    // garage stair: foot at the entrance hall, rising towards the back, up to bedroom 01 (+2.87)
 for(let i=0;i<S2.n;i++){const d=(S2.z1-S2.z0)/S2.n,za=S2.z0+i*d,h=(i+1)*DL/S2.n;P(S2.x0,S2.x1,za,za+d,h-0.04,h,mNF);P(S2.x0,S2.x1,za,za+0.01,h-DL/S2.n,h,mNF);}
 // ---- dining room, guest WC (HM 01), laundry
 G0.push([11.15,15.85,1.65,6.9],[10.75,11.3,LE0+0.05,LE1-0.05],[11.15,12.95,0,1.5],[12.05,12.8,1.4,1.75],[13.05,15.85,0,1.5],
@@ -496,7 +496,7 @@ P(16.05,23.6,0,4.05,3.33,3.35,mN,'ceil');
 G1.push([2.3,9.06,3.4,4.35],[4.2,5.3,0.12,3.25],[4.6,5.15,3.15,3.5],[6.2,9.8,0.12,3.25],[7.05,7.75,3.15,3.5],[2.65,3.9,0.12,3.2],[3.15,3.75,3.1,3.5],[3.55,11.05,4.7,5.9],[4.1,6.6,4.35,4.75],[1.17,1.83,4.2,4.65]);
 G3.push([9.82,11.05,3.4,4.35],[11.0,11.4,3.65,4.3],[11.4,15.5,0.12,4.35],[14.7,15.45,4.35,4.75],[11.7,15.4,4.7,6.85],[15.45,15.95,0.4,4.1]);
 G4.push([15.9,23.5,0.12,4.3]);
-G2.push([-3.0,0.9,5.15,8.3],[1.17,3.15,5.55,6.1],[1.17,2.45,6.1,8.3],[0.9,1.2,6.05,6.8],[2.4,2.95,8.1,8.35]);
+G2.push([-3.0,0.9,5.15,8.3],[1.17,3.15,5.55,6.1],[1.17,2.45,6.1,8.3],[0.9,1.2,6.05,6.8],[2.4,3.12,8.1,8.35]);
 // steps: bedroom 01 (+2.87) up to the landing (+3.75), and studio up to the suite (+4.47)
 const S3={x0:1.12,x1:1.88,zLow:5.6,zHigh:4.6,n:5};
 wz(1.9,1.98,4.58,5.6,DL,H1+1.0);                                                      // stair side wall
