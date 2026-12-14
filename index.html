@@ -368,7 +368,18 @@ const UF=H1, UC=6.92;                                 // studio floor (landing l
 // ---- ground: entrance hall (continues the 0.90 corridor), street vestibule, back room, second stair
 G0.push([2.3,3.12,4.7,6.3],[3.05,3.5,4.7,5.25],[-1.05,W+0.05,SW1,5.95],[-3.0,-1.25,4.55,5.95],[-1.3,-1.0,4.95,5.55],[-3.0,2.3,6.05,8.4],[2.25,3.12,7.5,8.4]);
 boardFloor(CX0,W,SW1,5.95,false); boardFloor(W,PX0-0.2,4.58,5.95,false); boardFloor(PX0-0.2,PX0,4.55,5.95,false);
-P(fx(5.2)+0.02,-1.25,TZ,5.95,0,0.003,mNF); P(-3.2,2.3,6.05,8.4,0,0.003,mNF);
+// square tiles drawn in world metres: tileFloor(x0,x1,z0,z1, tile colours, grout, tile size)
+function tileFloor(x0,x1,z0,z1,cols,grout,ts=0.2){
+  const ppm=160,c=document.createElement('canvas');c.width=Math.round((x1-x0)*ppm);c.height=Math.round((z1-z0)*ppm);
+  const g=c.getContext('2d');g.fillStyle=grout;g.fillRect(0,0,c.width,c.height);g.setTransform(ppm,0,0,ppm,-x0*ppm,-z0*ppm);
+  for(let x=Math.floor(x0/ts)*ts;x<x1;x+=ts)for(let z=Math.floor(z0/ts)*ts;z<z1;z+=ts){g.fillStyle=cols[(Math.random()*cols.length)|0];g.fillRect(x+0.003,z+0.003,ts-0.006,ts-0.006);}
+  const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=8;
+  const pg=new THREE.PlaneGeometry(x1-x0,z1-z0);pg.rotateX(-Math.PI/2);pg.translate((x0+x1)/2,0.003,(z0+z1)/2);
+  const o=new THREE.Mesh(pg,new THREE.MeshStandardMaterial({map:tx,roughness:0.45}));o.receiveShadow=true;scene.add(o);}
+// entrance hall, corridor and street vestibule: teal-green tiles
+{const teal=['#2f6b66','#33716b','#2b645f','#376f68','#2d6862'], gr='#c9c5ba';
+ tileFloor(CX0,W+T,SW1,CZ,teal,gr); tileFloor(CX0,PX0-0.2,CZ,5.95,teal,gr); tileFloor(fx(5.2)+0.02,CX0,TZ,5.95,teal,gr);}
+P(-3.2,2.3,6.05,8.4,0,0.003,mNF);
 wz(-1.25,-1.05,TZ,5.95,0,DL,[[4.95,5.55,2.2]]);                                    // vestibule / hall wall with door
 wx(5.95,6.05,fx(6),W+T,0,DL,[[2.47,3.15,2.26]]);                                   // v: 2.26 lintel at the garage stair                                    // wall to the back room (door to stair foot)
 wz(2.3,2.45,6.05,PZ,0,DL,[[7.5,8.3,2.2]]);                                         // back room / stair wall
@@ -463,7 +474,8 @@ P(S2.x0,S2.x1,5.95,6.05,DL,DL+1.0,mN); P(S2.x0-0.1,S2.x0,5.95,S2.zp,DL,DL+1.0,mN
 // ---- dining room, guest WC (HM 01), laundry
 G0.push([11.15,15.85,1.65,6.9],[10.75,11.3,LE0+0.05,LE1-0.05],[11.15,12.95,0,1.5],[12.05,12.8,1.4,1.75],[13.05,15.85,0,1.5],
         [15.75,16.2,0.75,1.4],[15.75,16.2,1.75,2.6],[15.75,16.2,5.05,6.0],[10.75,11.3,5.3,6.05]);
-P(LX1+LT,15.85,0,6.9,0,0.003,mNF);
+boardFloor(LX1+LT,15.85,1.5,6.9,false);                                              // TV room: long strip boards
+tileFloor(LX1+LT,15.85,0,1.5,['#f1efea','#eeece6','#f3f1ec'],'#bdb9b0');               // guest WC and pantry: white tiles
 wz(LX1,LX1+LT,LZ,6.9,0,DIN,[[5.25,6.1,2.3]]);                                       // patio / dining wall, door
 wx(1.5,1.65,LX1+LT,15.85,0,DIN,[[12.0,12.85,2.1]],mN,p=>p.z<1.5);   // switchable: 'Dining room wall behind the sofa'                                 // WC & laundry / dining wall
 wz(12.95,13.05,0,1.5,0,3.35,[],mN,p=>p.z<1.5);   // WC / laundry divider, switches with the dining wall
