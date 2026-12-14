@@ -377,8 +377,21 @@ function tileFloor(x0,x1,z0,z1,cols,grout,ts=0.2){
   const pg=new THREE.PlaneGeometry(x1-x0,z1-z0);pg.rotateX(-Math.PI/2);pg.translate((x0+x1)/2,0.003,(z0+z1)/2);
   const o=new THREE.Mesh(pg,new THREE.MeshStandardMaterial({map:tx,roughness:0.45}));o.receiveShadow=true;scene.add(o);}
 // entrance hall, corridor and street vestibule: teal-green tiles
-{const teal=['#2f6b66','#33716b','#2b645f','#376f68','#2d6862'], gr='#c9c5ba';
- tileFloor(CX0,W+T,SW1,CZ,teal,gr); tileFloor(CX0,PX0-0.2,CZ,5.95,teal,gr); tileFloor(fx(5.2)+0.02,CX0,TZ,5.95,teal,gr);}
+// sage-green terrazzo squares on the diagonal, black terrazzo bands, small pale pink squares where bands cross
+// (one 0.30 m repeat: 0.25 square + 0.05 band)
+{const N=512,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'),b=Math.round(N*0.05/0.30);
+ const chips=(x,y,w,h,base,cols,n)=>{g.fillStyle=base;g.fillRect(x,y,w,h);for(let i=0;i<n;i++){g.fillStyle=cols[(Math.random()*cols.length)|0];
+   const r=0.6+Math.random()*2.6;g.beginPath();g.ellipse(x+Math.random()*w,y+Math.random()*h,r,r*(0.5+Math.random()*0.5),Math.random()*3,0,7);g.fill();}};
+ chips(b,b,N-b,N-b,'#7c9080',['#5d6b60','#3c4540','#b7c2b6','#a0603e','#6f7d6f','#e2e4dc'],2600);   // green square
+ chips(0,0,N,b,'#1d211f',['#3a403c','#555b56','#0c0e0d','#7d837d'],500);                          // band along one edge
+ chips(0,0,b,N,'#1d211f',['#3a403c','#555b56','#0c0e0d','#7d837d'],500);                          // band along the other
+ chips(0,0,b,b,'#d9c0b4',['#c4a596','#e8d6cc','#b0968a'],40);                                      // pink square at the crossing
+ const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;tx.wrapS=tx.wrapT=THREE.RepeatWrapping;tx.anisotropy=8;tx.rotation=Math.PI/4;
+ const mTz=new THREE.MeshStandardMaterial({map:tx,roughness:0.35}), pt=0.30;
+ for(const [x0,x1,z0,z1] of [[CX0,W+T,SW1,CZ],[CX0,PX0-0.2,CZ,5.95],[fx(5.2)+0.02,CX0,TZ,5.95]]){
+  const pg=new THREE.PlaneGeometry(x1-x0,z1-z0);pg.rotateX(-Math.PI/2);pg.translate((x0+x1)/2,0.003,(z0+z1)/2);
+  const P_=pg.attributes.position,U=pg.attributes.uv;for(let i=0;i<P_.count;i++)U.setXY(i,P_.getX(i)/pt,P_.getZ(i)/pt);
+  const o=new THREE.Mesh(pg,mTz);o.receiveShadow=true;scene.add(o);}}
 P(-3.2,2.3,6.05,8.4,0,0.003,mNF);
 wz(-1.25,-1.05,TZ,5.95,0,DL,[[4.95,5.55,2.2]]);                                    // vestibule / hall wall with door
 wx(5.95,6.05,fx(6),W+T,0,DL,[[2.47,3.15,2.26]]);                                   // v: 2.26 lintel at the garage stair                                    // wall to the back room (door to stair foot)
