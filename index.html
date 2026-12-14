@@ -489,11 +489,11 @@ G0.push([11.15,15.85,1.65,6.9],[10.75,11.3,LE0+0.05,LE1-0.05],[11.15,12.95,0,1.5
         [15.75,16.2,0.75,1.4],[15.75,16.2,1.75,2.6],[15.75,16.2,5.05,6.0],[10.75,11.3,5.3,6.05]);
 boardFloor(LX1+LT,15.85,1.5,6.9,false);                                              // TV room: long strip boards
 tileFloor(LX1+LT,15.85,0,1.5,['#f1efea','#eeece6','#f3f1ec'],'#bdb9b0');               // guest WC and pantry: white tiles
-wz(LX1,LX1+LT,LZ,6.9,0,DIN,[[5.25,6.1,2.3]]);                                       // patio / dining wall, door
+wz(LX1,LX1+LT,LZ,6.9,0,DIN,[[5.25,6.1,2.7]]);                                       // patio / dining wall, door
 wx(1.5,1.65,LX1+LT,15.85,0,DIN,[[12.0,12.85,2.1]],mN,p=>p.z<1.5);   // switchable: 'Dining room wall behind the sofa'                                 // WC & laundry / dining wall
 wz(12.95,13.05,0,1.5,0,3.35,[],mN,p=>p.z<1.5);   // WC / laundry divider, switches with the dining wall
 wx(6.9,7.05,LX1,16.05,0,DIN);                                                     // dining south wall: solid, no window to the narrow patio
-wz(15.85,16.05,0,6.9,0,DIN,[[0.7,1.45,2.1],[1.7,2.7,2.3],[5.0,6.05,2.5]]);          // east wall: laundry->kitchen, dining->kitchen, dining->garden
+wz(15.85,16.05,0,6.9,0,DIN,[[0.7,1.45,2.1],[1.7,2.7,2.3],[5.0,6.05,2.7]]);          // east wall: laundry->kitchen, dining->kitchen, dining->garden
 P(LX1+LT,12.95,0,1.5,3.33,3.35,mN,'ceil'); P(13.05,15.85,0,1.5,3.33,3.35,mN,'ceil'); P(LX1+LT,15.85,1.5,6.9,DIN-0.02,DIN,mN,'ceil');
 // ---- kitchen (beyond the interior frontage line) and garden
 G0.push([LX1-0.2,16.2,7.15,8.3],[16.05,23.5,0.75,3.95],[21.15,22.35,3.8,4.2],[17.55,18.55,3.8,4.2],[16.1,23.5,4.1,8.3],[23.4,24.0,4.15,4.7]);
@@ -509,7 +509,7 @@ G0.push([23.95,GE-0.15,0.15,8.25]);
  const o=new THREE.Mesh(pg,new THREE.MeshStandardMaterial({map:tx,roughness:0.5}));o.receiveShadow=true;scene.add(o);
  boardFloor(16.05,KM,0,3.95,false);}
 wx(3.95,4.05,16.05,23.9,0,3.35,[[17.5,18.6,2.9],[21.1,22.4,2.9]]);                                    // kitchen / garden wall, tall French doors
-{// louvred shutters on every door to the patio, galeria and garden, folded open flat against the outside wall,
+{// louvred shutters on the doors to the patio, galeria and garden (not the entrance hall's), folded open flat against the outside wall,
  // in the oxidised orange of the roof cladding
  const mSh=std(0xa05832,0.55), mSl=std(0x86492a,0.6);
  // leaf: wall face at f (x or z), along the other axis from a to b, out = +1/-1 away from the wall, up to height h
@@ -523,10 +523,8 @@ wx(3.95,4.05,16.05,23.9,0,3.35,[[17.5,18.6,2.9],[21.1,22.4,2.9]]);              
    else {leaf(axis,f,b,b+w,out,h,0);leaf(axis,f,b,b+w,out,h,1);}};
  for(const [a,b] of [[17.5,18.6],[21.1,22.4]]) pair('z',4.05,a,b,1,2.9);                   // kitchen to galeria
  for(const [a,b] of LD) pair('z',LZ+LT,a,b,1,2.7);                                         // living room to patio
- pair('x',LX1,5.25,6.1,-1,2.3);                                                            // dining room to patio
- pair('x',16.05,5.0,6.05,1,2.5);                                                           // dining room to garden
- pair('x',PX0,4.55,5.95,1,2.65,'hi');                                                       // entrance hall screen (stacked to the south)
- pair('x',PX0,7.6,8.3,1,2.1,'lo');                                                         // small door at the far end (stacked to the north)
+ pair('x',LX1,5.25,6.1,-1,2.7);                                                            // dining room to patio
+ pair('x',16.05,5.0,6.05,1,2.7);                                                           // dining room to garden
  for(const [a,b] of [[17.5,18.6],[21.1,22.4]]){P(a+0.02,b-0.02,3.98,4.0,0,2.9,mGlass); P((a+b)/2-0.01,(a+b)/2+0.01,3.97,4.01,0,2.9,mDoor);}}
 wz(23.6,23.9,0,4.05,0,3.35,[[0.8,2.4,2.4]],mN,p=>p.x>23); P(23.7,23.74,0.8,2.4,0.9,2.4,mGlass);
 P(16.05,23.6,0,4.05,3.33,3.35,mN,'ceil');
