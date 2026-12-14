@@ -474,7 +474,6 @@ P(LX1+LT,12.95,0,1.5,3.33,3.35,mN,'ceil'); P(13.05,15.85,0,1.5,3.33,3.35,mN,'cei
 G0.push([LX1-0.2,16.2,7.15,8.3],[16.05,23.5,0.75,3.95],[21.15,22.35,3.8,4.2],[17.55,18.55,3.8,4.2],[16.1,23.5,4.1,8.3],[23.4,24.0,4.15,4.7]);
 G0.push([23.95,GE-0.15,0.15,8.25]);
 P(16.05,23.6,0,3.95,0,0.003,mNF);
-P(16.3,23.5,0.02,0.68,0,0.9,mN); P(19.0,21.05,1.8,2.4,0,0.9,mN);                    // counter run, island
 wx(3.95,4.05,16.05,23.9,0,3.35,[[17.5,18.6,2.9],[21.1,22.4,2.9]]);                                    // kitchen / garden wall, tall French doors
 {const mSh=std(0x3a2620,0.7);                                                          // dark louvred shutters, folded open against the wall
  for(const [a,b] of [[17.12,17.5],[18.6,18.98],[20.72,21.1],[22.4,22.78]]){P(a,b,4.05,4.1,0,2.9,mSh); for(let y=0.15;y<2.85;y+=0.09) P(a+0.02,b-0.02,4.1,4.115,y,y+0.03,mDark);}
@@ -584,6 +583,74 @@ P(3.45,11.15,5.97,6.0,UF,UF+1.0,mGlass); P(3.45,11.15,5.96,6.01,UF+0.98,UF+1.02,
 P(15.8,23.6,0,4.05,3.35,KT,mNF,'ceil');
 P(15.8,23.6,4.05,4.45,3.25,KT,mN,'ceil');                                              // terrace slab overhangs the galeria
 P(15.8,23.6,4.42,4.45,KT,KT+1.0,mGlass); P(23.57,23.6,0,4.45,KT,KT+1.0,mGlass);
+
+
+// ================= fittings: beds, bathrooms, car, kitchen (layouts from Planta Baja / Planta Alta) =================
+{const mPor=std(0xf3f3f0,0.25), mCh=new THREE.MeshStandardMaterial({color:0xcfd2d4,roughness:0.2,metalness:0.9}),
+       mOak=std(0xd6c19c,0.6), mLin=std(0xeeebe4,0.95), mDuv=std(0xcfc9bc,0.95), mTop=std(0x8c8a84,0.5), mUnit=std(0xe6e2d8,0.6);
+ const cyl=(x,z,r,y0,y1,m,axis)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,y1-y0,24),m);if(axis==='z'){o.rotation.x=Math.PI/2;o.position.set(x,y0,z);}else o.position.set(x,(y0+y1)/2,z);o.castShadow=o.receiveShadow=true;scene.add(o);return o;};
+ // local frame: u = out from the wall the piece backs onto, v = along that wall
+ const L=(cx,cz,d)=>(u0,u1,v0,v1,y0,y1,m)=>{
+   if(d==='E')P(cx+u0,cx+u1,cz+v0,cz+v1,y0,y1,m); else if(d==='W')P(cx-u1,cx-u0,cz-v1,cz-v0,y0,y1,m);
+   else if(d==='S')P(cx-v1,cx-v0,cz+u0,cz+u1,y0,y1,m); else P(cx+v0,cx+v1,cz-u1,cz-u0,y0,y1,m);};
+ const at=(cx,cz,d,u,v)=>d==='E'?[cx+u,cz+v]:d==='W'?[cx-u,cz-v]:d==='S'?[cx-v,cz+u]:[cx+v,cz-u];
+ const bed=(cx,cz,d,y,len,wid)=>{const b=L(cx,cz,d),w=wid/2;
+   b(0,0.07,-w-0.05,w+0.05,y,y+1.05,mOak); b(0.07,len,-w,w,y+0.05,y+0.3,mOak);
+   b(0.1,len-0.03,-w+0.03,w-0.03,y+0.3,y+0.52,mLin); b(0.6,len,-w-0.02,w+0.02,y+0.5,y+0.56,mDuv);
+   b(0.12,0.5,-w+0.08,-0.05,y+0.52,y+0.66,mLin); b(0.12,0.5,0.05,w-0.08,y+0.52,y+0.66,mLin);};
+ const stand=(cx,cz,d,y,v)=>{const b=L(cx,cz,d);b(0.02,0.42,v-0.22,v+0.22,y,y+0.5,mOak);const [x,z]=at(cx,cz,d,0.2,v);cyl(x,z,0.05,y+0.5,y+0.8,mCh);cyl(x,z,0.12,y+0.75,y+0.95,mLin);};
+ const wc=(cx,cz,d,y)=>{const b=L(cx,cz,d);b(0.02,0.2,-0.19,0.19,y+0.42,y+0.82,mPor);const [x,z]=at(cx,cz,d,0.42,0);cyl(x,z,0.12,y,y+0.3,mPor);cyl(x,z,0.19,y+0.3,y+0.42,mPor);b(0.2,0.32,-0.12,0.12,y+0.2,y+0.42,mPor);};
+ const bidet=(cx,cz,d,y)=>{const [x,z]=at(cx,cz,d,0.32,0);cyl(x,z,0.12,y,y+0.28,mPor);cyl(x,z,0.18,y+0.28,y+0.4,mPor);L(cx,cz,d)(0.02,0.16,-0.15,0.15,y+0.2,y+0.4,mPor);};
+ const basin=(cx,cz,d,y,v)=>{const [x,z]=at(cx,cz,d,0.27,v);cyl(x,z,0.19,y+0.86,y+1.0,mPor);cyl(x,z,0.15,y+0.995,y+1.0,std(0xd8dad8,0.2));const b=L(cx,cz,d);b(0.02,0.12,v-0.02,v+0.02,y+1.0,y+1.2,mCh);b(0.02,0.04,v-0.25,v+0.25,y+1.25,y+2.0,std(0xb9c6cc,0.05));};
+ const vanity=(cx,cz,d,y,v0,v1,n)=>{const b=L(cx,cz,d);b(0.02,0.5,v0,v1,y+0.4,y+0.86,mOak);for(let i=0;i<n;i++)basin(cx,cz,d,y,v0+(v1-v0)*(i+0.5)/n);};
+ const tub=(x0,x1,z0,z1,y)=>{P(x0,x1,z0,z1,y,y+0.55,mPor);P(x0+0.07,x1-0.07,z0+0.07,z1-0.07,y+0.5,y+0.551,std(0xdfe7ea,0.1));};
+ const shower=(x0,x1,z0,z1,y,glassZ)=>{P(x0,x1,z0,z1,y,y+0.04,mPor);P(x0,x1,glassZ-0.005,glassZ+0.005,y+0.04,y+2.0,mGlass);P(x0+0.02,x0+0.05,(z0+z1)/2-0.01,(z0+z1)/2+0.01,y+0.9,y+2.05,mCh);cyl(x0+0.15,(z0+z1)/2,0.12,y+2.0,y+2.02,mCh);};
+
+ // --- bedroom 01, over the garage (+2.87): bed head on the south party wall, a bedside table each side
+ {const zw=8.4, xc=-1.72; bed(xc,zw,'N',DL,2.05,1.65); stand(xc,zw,'N',DL,-1.12); stand(xc,zw,'N',DL,1.12);}
+ // --- suite (+4.47): bed head on the north party wall, bench at the foot, side tables, low unit along the studio wall, armchair and small table
+ {const xc=13.85; bed(xc,0,'S',SL,2.05,1.75); stand(xc,0,'S',SL,-1.2); stand(xc,0,'S',SL,1.2);
+  P(xc-0.85,xc+0.85,2.15,2.55,SL,SL+0.45,mOak);
+  P(11.32,11.72,0.7,3.1,SL,SL+0.75,mOak);
+  P(12.75,13.45,2.8,3.5,SL,SL+0.4,mDuv); P(12.75,12.95,2.8,3.5,SL+0.4,SL+0.85,mDuv); P(12.75,13.45,2.8,2.95,SL+0.4,SL+0.62,mDuv); P(12.75,13.45,3.35,3.5,SL+0.4,SL+0.62,mDuv);
+  cyl(13.95,2.95,0.28,SL+0.5,SL+0.53,mOak); cyl(13.95,2.95,0.03,SL,SL+0.5,mCh);}
+ // --- HM 03 (suite bathroom): bath along the studio wall, double vanity on the north wall, WC and bidet on the south wall
+ {tub(11.32,12.02,5.2,6.93,SL); vanity(12.05,4.62,'S',SL,0.05,-1.35,2);
+  wc(12.45,6.95,'N',SL); bidet(13.0,6.95,'N',SL);
+  // dressing: wardrobes along both long walls
+  P(13.57,15.48,4.62,5.2,SL,SL+2.3,mUnit); P(13.57,15.48,6.35,6.93,SL,SL+2.3,mUnit);
+  for(let x=13.57+0.48;x<15.47;x+=0.48){P(x-0.005,x+0.005,5.2,5.205,SL+0.05,SL+2.25,mTop);P(x-0.005,x+0.005,6.345,6.35,SL+0.05,SL+2.25,mTop);}}
+ // --- HM 02 (studio level): shower at the party-wall end, then bidet, WC and vanity along the stair-hall wall
+ {const x=W+T; shower(x,4.0,0.02,0.95,UF,0.95); bidet(x,1.25,'E',UF); wc(x,1.75,'E',UF); vanity(x,2.65,'E',UF,-0.4,0.4,1);}
+ // --- HM 01 (guest WC): basin counter across the party wall, WC on the side wall
+ {vanity(11.17,0.0,'S',0,-0.2,-1.7,1); wc(11.17,1.05,'E',0);}
+ // --- laundry: worktop with a sink, front-loading washer at the end
+ {P(13.07,15.0,0.0,0.62,0,0.86,mUnit); P(13.07,15.0,0.0,0.64,0.86,0.9,mTop); P(14.25,14.75,0.12,0.5,0.85,0.901,std(0x9aa0a2,0.2));
+  P(15.05,15.82,0.02,0.62,0,0.85,mPor); cyl(15.43,0.625,0.2,0,0.02,std(0x3a3f44,0.2),'z').position.y=0.45;}
+ // --- garage: a car, nose to the street
+ {const mBody=std(0x4a5a56,0.35), mWin=std(0x1c2226,0.15), mTyre=std(0x1a1a1a,0.9), zc=7.15, x0=-2.85, x1=1.35;
+  P(x0,x1,zc-0.88,zc+0.88,0.3,0.85,mBody); P(x0+1.1,x1-0.75,zc-0.8,zc+0.8,0.85,1.42,mBody);
+  P(x0+1.05,x1-0.7,zc-0.81,zc+0.81,0.95,1.32,mWin); P(x0+1.3,x1-0.95,zc-0.82,zc+0.82,0.97,1.3,mWin);
+  for(const x of [x0+0.85,x1-0.75]) for(const z of [zc-0.8,zc+0.8]) cyl(x,z,0.32,0,0.24,mTyre,'z').position.y=0.32;
+  P(x0-0.01,x0,zc-0.7,zc-0.5,0.62,0.72,std(0xf2f0e0,0.2)); P(x0-0.01,x0,zc+0.5,zc+0.7,0.62,0.72,std(0xf2f0e0,0.2));
+  P(x1,x1+0.01,zc-0.8,zc-0.6,0.7,0.8,std(0x9a2020,0.4)); P(x1,x1+0.01,zc+0.6,zc+0.8,0.7,0.8,std(0x9a2020,0.4));}
+ // --- kitchen: tall units, a run along the party wall (sink, hob), island with a table end, small round table by the garden door
+ {const mK=std(0xdcd6c8,0.55), mW=std(0x5d5a55,0.45), y=0.9;
+  P(16.07,16.65,0.0,0.62,0,0.86,mK); P(16.65,17.75,0.0,0.65,0,2.3,mK); P(16.65,17.75,0.0,0.652,1.15,1.152,mTop);
+  P(17.75,23.58,0.0,0.62,0,0.86,mK); P(16.07,16.65,0.0,0.64,0.86,y,mW); P(17.75,23.58,0.0,0.64,0.86,y,mW);
+  for(let x=17.75+0.6;x<23.5;x+=0.6) P(x-0.004,x+0.004,0.62,0.624,0.05,0.82,mTop);
+  P(19.2,19.95,0.1,0.52,0.75,y+0.001,std(0x9aa0a2,0.2)); P(19.56,19.6,0.05,0.1,y,y+0.3,mCh);              // sink and tap
+  P(21.1,21.8,0.08,0.58,y,y+0.005,std(0x222222,0.2)); for(const [a,b] of [[21.27,0.2],[21.63,0.2],[21.27,0.46],[21.63,0.46]]) cyl(a,b,0.08,y+0.005,y+0.02,mDark);
+  P(21.0,21.9,0.0,0.4,1.55,1.95,mCh);                                                   // extractor
+  P(17.75,20.95,0.0,0.35,1.55,2.3,mK); P(21.95,23.58,0.0,0.35,1.55,2.3,mK);                                                   // wall cupboards
+  P(18.42,20.55,1.8,2.72,0,0.86,mK); P(18.4,20.55,1.78,2.74,0.86,y,mW);                   // island
+  P(20.55,21.95,1.8,2.72,0.72,0.76,mOak); for(const x of [20.65,21.85]) for(const z of [1.9,2.62]) P(x-0.03,x+0.03,z-0.03,z+0.03,0,0.72,mOak);   // table end
+  const chair=(x,z)=>{P(x-0.21,x+0.21,z-0.21,z+0.21,0.43,0.47,mOak);for(const a of [-0.18,0.18])for(const b of [-0.18,0.18])P(x+a-0.015,x+a+0.015,z+b-0.015,z+b+0.015,0,0.43,mOak);};
+  const stool=(x,z)=>{cyl(x,z,0.18,0.64,0.68,mOak);cyl(x,z,0.025,0,0.64,mCh);};
+  chair(21.25,1.55); chair(22.2,2.26); chair(21.25,2.97); chair(20.55+0.15,2.97); stool(19.1,2.97); stool(19.8,2.97);
+  cyl(16.6,3.35,0.38,0.72,0.75,mOak); cyl(16.6,3.35,0.03,0,0.72,mCh); chair(16.6,2.75); chair(17.2,3.35);
+  P(18.7,20.6,3.62,3.93,0,0.45,mOak);}                                                   // low bench under the wall between the doors
+}
 
 // ---------- stair: folded 10 mm plate, 20 risers of 0.18
 const xL1=0.925,xR0=1.475,zT=0.85,zB=2.44,td=0.265;
