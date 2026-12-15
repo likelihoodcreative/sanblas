@@ -152,7 +152,15 @@ for(const[a,b] of LD) boardFloor(a,b,LZ,LZ+LT,false);   // door thresholds
  const t2=0.2032*2;tx.rotation=Math.PI/4;
  const mT=new THREE.MeshStandardMaterial({map:tx,roughness:0.5});
  // one continuous paving for all the ground floor outdoor space: living-room patio, strip below the dining room, garden
- for(const [x0,x1,z0,z1] of [[PX0,LX1+LT,LZ+LT,PZ],[LX1+LT,16.05,7.05,PZ],[16.05,23.6,4.05,PZ]]){
+ // the living-room patio and the strip below the TV room have a border of white tiles round the chequer (Anexo 01, PB-01)
+ const B=0.2032, edged=[[PX0,LX1+LT,LZ+LT,PZ],[LX1+LT,16.05,7.05,PZ]], cols=['#e9e5dc','#e4e0d6','#ece8df'];
+ for(const [x0,x1,z0,z1] of edged){const c2=document.createElement('canvas'),pp=120;c2.width=Math.round((x1-x0)*pp);c2.height=Math.round((z1-z0)*pp);
+  const g2=c2.getContext('2d');g2.fillStyle='#b9b3a6';g2.fillRect(0,0,c2.width,c2.height);
+  for(let x=0;x<x1-x0;x+=B)for(let z=0;z<z1-z0;z+=B){g2.fillStyle=cols[(Math.random()*3)|0];g2.fillRect((x+0.003)*pp,(z+0.003)*pp,(B-0.006)*pp,(B-0.006)*pp);}
+  const t3=new THREE.CanvasTexture(c2);t3.colorSpace=THREE.SRGBColorSpace;t3.anisotropy=8;
+  const bg=new THREE.PlaneGeometry(x1-x0,z1-z0);bg.rotateX(-Math.PI/2);bg.translate((x0+x1)/2,0.002,(z0+z1)/2);
+  const bo=new THREE.Mesh(bg,new THREE.MeshStandardMaterial({map:t3,roughness:0.5}));bo.receiveShadow=true;scene.add(bo);}
+ for(const [x0,x1,z0,z1] of [[PX0+B,LX1+LT-B,LZ+LT+B,PZ-B],[LX1+LT+B,16.05-B,7.05+B,PZ-B],[16.05,23.6,4.05,PZ]]){
   const pg=new THREE.PlaneGeometry(x1-x0,z1-z0);pg.rotateX(-Math.PI/2);pg.translate((x0+x1)/2,0.003,(z0+z1)/2);
   const P_=pg.attributes.position,U=pg.attributes.uv;for(let i=0;i<P_.count;i++)U.setXY(i,P_.getX(i)/t2,P_.getZ(i)/t2);
   const o=new THREE.Mesh(pg,mT);o.receiveShadow=true;scene.add(o);}}
@@ -544,7 +552,7 @@ P(16.05,23.6,0,4.05,3.33,3.35,mN,'ceil');
 {const mSt=std(0x2e2f2c,0.5), mVine=new THREE.MeshStandardMaterial({color:0x5f7a3c,roughness:0.95,transparent:true,opacity:0.9});
  for(const z of [4.8,6.0,7.2]) P(16.4,23.6,z-0.02,z+0.02,3.18,3.22,mSt,'ceil');
  for(let x=16.6;x<23.6;x+=1.4) P(x-0.02,x+0.02,4.45,PZ,3.18,3.22,mSt,'ceil');
- P(19.98,20.02,7.18,7.22,0,3.22,mSt); P(22.78,22.82,7.18,7.22,0,3.22,mSt);               // two posts
+ P(19.98,20.02,8.2,8.24,0,3.22,mSt); P(22.78,22.82,8.2,8.24,0,3.22,mSt);                 // two posts, against the party wall
  let seed=7; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
  for(let i=0;i<70;i++){const x=16.4+rnd()*7.0, z=4.5+rnd()*3.7, w=0.4+rnd()*0.9, d=0.4+rnd()*0.9;
    P(x,Math.min(x+w,23.6),z,Math.min(z+d,PZ),3.22+rnd()*0.12,3.26+rnd()*0.12,mVine,'ceil');}}
@@ -632,6 +640,30 @@ P(15.8,23.6,0,4.05,3.35,KT,mNF,'ceil');
 P(15.8,23.6,4.05,4.45,3.25,KT,mN,'ceil');                                              // terrace slab overhangs the galeria
 P(15.8,23.6,4.42,4.45,KT,KT+1.0,mGlass); P(23.57,23.6,0,4.45,KT,KT+1.0,mGlass);
 
+
+// ================= additions from Anexo 01 (26.11.2026): galeria table, planting, basement hatch =================
+{const mOak=std(0xb89a72,0.7), mSoil=std(0x4a3a2c,1), mBox=std(0x8a8478,0.85);
+ const leaves=[0x5f7a3c,0x6d8746,0x4f6a33,0x7a9150].map(c=>std(c,0.95));
+ let sd=11; const rn=()=>((sd=(sd*16807)%2147483647)/2147483647);
+ const bush=(x,y,z,r)=>{const o=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),leaves[(rn()*4)|0]);o.position.set(x,y+r*0.7,z);o.scale.y=0.8+rn()*0.5;o.castShadow=o.receiveShadow=true;scene.add(o);};
+ // planter: box with soil, filled with shrubs; y = floor level
+ const planter=(x0,x1,z0,z1,y,h=0.45,box=true)=>{if(box){P(x0,x1,z0,z1,y,y+h,mBox);P(x0+0.05,x1-0.05,z0+0.05,z1-0.05,y+h,y+h+0.005,mSoil);}
+   const n=Math.max(2,Math.round((x1-x0)*(z1-z0)*7));for(let i=0;i<n;i++){const r=0.18+rn()*0.22;bush(x0+r*0.6+rn()*Math.max(0.01,x1-x0-r*1.2),y+(box?h:0),z0+r*0.6+rn()*Math.max(0.01,z1-z0-r*1.2),r);}};
+ // galeria: long outdoor table with a bench either side, under the vine
+ P(19.7,23.2,6.36,7.36,0.72,0.77,mOak); for(const x of [19.9,23.0]) P(x-0.05,x+0.05,6.45,7.27,0,0.72,mOak);
+ for(const [z0,z1] of [[5.95,6.3],[7.42,7.77]]){P(19.85,23.05,z0,z1,0.42,0.46,mOak); for(const x of [20.0,22.9]) P(x-0.04,x+0.04,z0+0.03,z1-0.03,0,0.42,mOak);}
+ // galeria: planting bed along the party wall, and climbers at the pergola posts
+ planter(18.5,23.55,8.05,8.4,0,0.3); for(const x of [20.0,22.8]) for(let y=0.3;y<3.1;y+=0.45) bush(x+(rn()-0.5)*0.2,y,8.15,0.16);
+ // front terrace (+3.75): planters along the party wall and by the facade
+ planter(fx(0.15)+0.15,-0.6,0.15,0.75,H1); planter(fx(4.2)+0.15,-1.0,3.65,4.3,H1);
+ // planted strip over the patio along the living room: planting at both ends
+ planter(3.6,5.3,4.75,5.85,UF,0.4); planter(9.2,11.0,4.75,5.85,UF,0.4);
+ // back terrace (+4.10): raised bed and a bench beside it
+ planter(16.8,19.5,1.5,4.2,KT,0.5); P(16.15,16.5,1.5,4.2,KT,KT+0.45,mOak);
+ // basement hatch ("Puerta subsuelo") in the TV room floor, near the door from the WC and laundry
+ P(11.95,12.9,1.82,2.66,0,0.006,std(0x6b5a48,0.6)); P(12.0,12.85,1.87,2.61,0.006,0.007,std(0x8a7660,0.6));
+ P(12.38,12.47,2.2,2.28,0.007,0.012,std(0x2b2b2b,0.4));
+}
 
 // ================= fittings: beds, bathrooms, car, kitchen (layouts from Planta Baja / Planta Alta) =================
 {const mPor=std(0xf3f3f0,0.25), mCh=new THREE.MeshStandardMaterial({color:0xcfd2d4,roughness:0.2,metalness:0.9}),
