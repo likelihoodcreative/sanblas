@@ -890,7 +890,8 @@ function ghostPass(){
 bGhost.onclick=()=>{ghostOn=!ghostOn;bGhost.classList.toggle('on',ghostOn);};
 const upper=[];
 scene.updateMatrixWorld(true);
-scene.traverse(o=>{if(!o.isMesh||o.material===mBlue||o.parent!==scene)return;const bb=new THREE.Box3().setFromObject(o);if(bb.min.y>=2.68&&bb.min.x>-4)upper.push(o);});
+scene.children.forEach(o=>{if(!(o.isMesh||o.isGroup)||o.material===mBlue)return;   // groups too (office chair)
+ const bb=new THREE.Box3().setFromObject(o);if(bb.min.y>=2.68&&bb.min.x>-4)upper.push(o);});
 let showUp=true;
 bUp.onclick=()=>{showUp=!showUp;bUp.classList.toggle('on',showUp);};
 bEnc.onclick=()=>{encl.visible=!encl.visible;bEnc.classList.toggle('on',encl.visible);};
