@@ -165,7 +165,7 @@ for(const[a,b] of LD) boardFloor(a,b,LZ,LZ+LT,false);   // door thresholds
   const o=new THREE.Mesh(pg,mT);o.receiveShadow=true;scene.add(o);}}
 
 const walls=[], ceilings=[];
-const GROUP={'p=>p.z<1.5':'DinN','p=>p.x>23':'Far','p=>p.z>PZ':'Patio','p=>p.z>LZ':'LBack','p=>p.x>LX1':'LEast','p=>p.z<0':'Party','p=>p.z>TZ':'Back','p=>p.z>CZ':'Back','p=>p.x>W':'East','p=>p.x<-T':'Landing'};
+const GROUP={'p=>p.z<1.58':'DinN','p=>p.x>23':'Far','p=>p.z>PZ':'Patio','p=>p.z>LZ':'LBack','p=>p.x>LX1':'LEast','p=>p.z<0':'Party','p=>p.z>TZ':'Back','p=>p.z>CZ':'Back','p=>p.x>W':'East','p=>p.x<-T':'Landing'};
 function box(x0,x1,y0,y1,z0,z1,m,tag){
   const g=new THREE.BoxGeometry(Math.abs(x1-x0),Math.abs(y1-y0),Math.abs(z1-z0));
   const o=new THREE.Mesh(g,m); o.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);
@@ -493,16 +493,16 @@ for(let i=0;i<S2.ns;i++){const d=(S2.zp-S2.z0)/S2.ns,za=S2.z0+i*d,h=(i+1)*S2.h;P
   const r=new THREE.Mesh(new THREE.BoxGeometry(len,S2.h,0.01),mNF);r.position.set(S2.x0+dx/2,h-S2.h/2,S2.zp+dz/2);r.rotation.y=-Math.atan2(dz,dx);scene.add(r);}}
 P(S2.x0,S2.x1,5.95,6.05,DL,DL+1.0,mN); P(S2.x0-0.1,S2.x0,5.95,S2.zp,DL,DL+1.0,mN);   // 1 m guard on the hall side, up to the winders                                                     // 1 m enclosure at the head of the stair opening (north)
 // ---- dining room, guest WC (HM 01), laundry
-G0.push([11.15,15.85,1.65,6.9],[10.75,11.3,LE0+0.05,LE1-0.05],[11.15,12.95,0,1.5],[12.05,12.8,1.4,1.75],[13.05,15.85,0,1.5],
+G0.push([11.15,15.85,1.7,6.9],[10.75,11.3,LE0+0.05,LE1-0.05],[11.15,12.95,0,1.58],[12.05,12.8,1.45,1.8],[13.05,15.85,0,1.58],
         [15.75,16.2,0.75,1.4],[15.75,16.2,1.75,2.6],[15.75,16.2,5.05,6.0],[10.75,11.3,5.3,6.05]);
-boardFloor(LX1+LT,15.85,1.5,6.9,false);                                              // TV room: long strip boards
-tileFloor(LX1+LT,15.85,0,1.5,['#f1efea','#eeece6','#f3f1ec'],'#bdb9b0');               // guest WC and pantry: white tiles
+boardFloor(LX1+LT,15.85,1.58,6.9,false);                                              // TV room: long strip boards
+tileFloor(LX1+LT,15.85,0,1.58,['#f1efea','#eeece6','#f3f1ec'],'#bdb9b0');               // guest WC and pantry: white tiles
 wz(LX1,LX1+LT,LZ,6.9,0,DIN,[[5.25,6.1,2.7]]);                                       // patio / dining wall, door
-wx(1.5,1.65,LX1+LT,15.85,0,DIN,[[12.0,12.85,2.1]],mN,p=>p.z<1.5);   // switchable: 'Dining room wall behind the sofa'                                 // WC & laundry / dining wall
-wz(12.95,13.05,0,1.5,0,3.35,[],mN,p=>p.z<1.5);   // WC / laundry divider, switches with the dining wall
+wx(1.58,1.7,LX1+LT,15.85,0,DIN,[[12.0,12.85,2.1]],mN,p=>p.z<1.58);   // WC and pantry 1.58 deep (Anexo 01)   // switchable: 'Dining room wall behind the sofa'                                 // WC & laundry / dining wall
+wz(12.95,13.05,0,1.58,0,3.35,[],mN,p=>p.z<1.58);   // WC / laundry divider, switches with the dining wall
 wx(6.9,7.05,LX1,16.05,0,DIN);                                                     // dining south wall: solid, no window to the narrow patio
-wz(15.85,16.05,0,6.9,0,DIN,[[0.7,1.45,2.1],[1.7,2.7,2.3],[5.0,6.05,2.7]]);          // east wall: laundry->kitchen, dining->kitchen, dining->garden
-P(LX1+LT,12.95,0,1.5,3.33,3.35,mN,'ceil'); P(13.05,15.85,0,1.5,3.33,3.35,mN,'ceil'); P(LX1+LT,15.85,1.5,6.9,DIN-0.02,DIN,mN,'ceil');
+wz(15.85,16.05,0,6.9,0,DIN,[[0.71,1.53,2.1],[1.75,2.7,2.3],[5.0,6.05,2.7]]);          // east wall: laundry->kitchen, dining->kitchen, dining->garden
+P(LX1+LT,12.95,0,1.58,3.33,3.35,mN,'ceil'); P(13.05,15.85,0,1.58,3.33,3.35,mN,'ceil'); P(LX1+LT,15.85,1.58,6.9,DIN-0.02,DIN,mN,'ceil');
 // ---- kitchen (beyond the interior frontage line) and garden
 G0.push([LX1-0.2,16.2,7.15,8.3],[16.05,23.5,0.75,3.95],[21.15,22.35,3.8,4.2],[17.55,18.55,3.8,4.2],[16.1,23.5,4.1,8.3],[23.4,24.0,4.15,4.7]);
 G0.push([23.95,GE-0.15,0.15,8.25]);
@@ -717,15 +717,13 @@ P(15.8,23.6,4.42,4.45,KT,KT+1.0,mGlass); P(23.57,23.6,0,4.45,KT,KT+1.0,mGlass);
  // --- pantry / laundry (only door is from the kitchen, east wall): big fridge-freezer and cupboards on every wall
  {const mSS=new THREE.MeshStandardMaterial({color:0xc4c7c9,roughness:0.3,metalness:0.7}), mLn=std(0xb8b2a4,0.6), CH=3.3;
   const doors=(x0,x1,z,y0,y1,w,axis='z')=>{for(let a=x0+w;a<x1-0.05;a+=w) axis==='z'?P(a-0.003,a+0.003,z,z+0.004,y0+0.02,y1-0.02,mLn):P(z,z+0.004,a-0.003,a+0.003,y0+0.02,y1-0.02,mLn);};
-  // back wall, at the WC end: French-door fridge-freezer (two 0.46 m doors open in the 0.78 m left in front), cupboard over
+  // back wall, at the WC end: French-door fridge-freezer (two 0.46 m doors open in the 0.84 m left in front), cupboard over
   {const f0=13.08,f1=14.0,fz=0.74; P(f0,f1,0.02,fz,0,1.85,mSS);
    P(f0+0.01,f1-0.01,fz,fz+0.004,0.78,0.79,std(0x6d7072,0.3)); P((f0+f1)/2-0.003,(f0+f1)/2+0.003,fz,fz+0.004,0.79,1.84,std(0x6d7072,0.3));   // drawer line, door split
    for(const x of [(f0+f1)/2-0.04,(f0+f1)/2+0.04]) P(x-0.01,x+0.01,fz,fz+0.03,1.0,1.6,mCh); P(f0+0.2,f1-0.2,fz,fz+0.03,0.68,0.7,mCh);
    P(f0,f1,0.0,0.62,1.88,CH,mUnit); doors(f0,f1,0.62,1.88,CH,0.46);}
   // north wall: base cupboards with a sink, washer at the end, wall cupboards to the ceiling
-  P(14.02,15.0,0.0,0.62,0,0.86,mUnit); P(14.02,15.0,0.0,0.64,0.86,0.9,mTop); P(14.27,14.77,0.12,0.5,0.85,0.901,std(0x9aa0a2,0.2)); P(14.5,14.54,0.05,0.1,0.9,1.2,mCh);
-  doors(14.02,15.0,0.62,0.05,0.82,0.49);
-  P(15.05,15.82,0.02,0.62,0,0.85,mPor); cyl(15.43,0.625,0.2,0,0.02,std(0x3a3f44,0.2),'z').position.y=0.45;
+  P(14.02,15.83,0.0,0.62,0,0.86,mUnit); P(14.02,15.83,0.0,0.64,0.86,0.9,mTop); doors(14.02,15.83,0.62,0.05,0.82,0.45);   // base cupboards and worktop, no sink or washer
   P(14.02,15.83,0.0,0.35,1.5,CH,mUnit); doors(14.02,15.83,0.35,1.5,CH,0.45); P(14.02,15.83,0.35,0.354,2.4,2.405,mLn);
 }
  // --- garage: a car, nose to the street
@@ -953,9 +951,9 @@ const ROOMS=[
  ['Front room',   fx(2),  -0.17, 0,    FD,  0,  3.35],
  ['Stair hall',   0,      W,     0,    SW,  0,  H1],
  ['Living room',  LX0,    LX1,   0,    LZ,  0,  3.35],
- ['TV room',      LX1+LT, 15.85, 1.65, 6.9, 0,  DIN],
- ['WC',           LX1+LT, 12.95, 0,    1.5, 0,  3.35],
- ['Pantry',       13.05,  15.85, 0,    1.5, 0,  3.35, null, [[15.0,4.3,3.0],[14.0,0.7,0.6]]],
+ ['TV room',      LX1+LT, 15.85, 1.7,  6.9, 0,  DIN],
+ ['WC',           LX1+LT, 12.95, 0,    1.58,0,  3.35],
+ ['Pantry',       13.05,  15.85, 0,    1.58,0,  3.35, null, [[15.0,4.3,3.0],[14.0,0.7,0.6]]],
  ['Kitchen',      16.05,  23.6,  0,    3.95,0,  3.35, KCLR],
  ['Entrance hall',CX0,    PX0-0.2,SW1, 5.95,0,  2.54],
  ['Garage',       fx(7),  2.3,   6.05, PZ,  0,  2.54],
