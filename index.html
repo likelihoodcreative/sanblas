@@ -717,17 +717,15 @@ P(15.8,23.6,4.42,4.45,KT,KT+1.0,mGlass); P(23.57,23.6,0,4.45,KT,KT+1.0,mGlass);
  // --- pantry / laundry (only door is from the kitchen, east wall): big fridge-freezer and cupboards on every wall
  {const mSS=new THREE.MeshStandardMaterial({color:0xc4c7c9,roughness:0.3,metalness:0.7}), mLn=std(0xb8b2a4,0.6), CH=3.3;
   const doors=(x0,x1,z,y0,y1,w,axis='z')=>{for(let a=x0+w;a<x1-0.05;a+=w) axis==='z'?P(a-0.003,a+0.003,z,z+0.004,y0+0.02,y1-0.02,mLn):P(z,z+0.004,a-0.003,a+0.003,y0+0.02,y1-0.02,mLn);};
-  // west wall: fridge-freezer with a cupboard over it, then a full-height cupboard
+  // end wall: fridge-freezer facing into the room (cupboards only on the back wall)
   P(13.07,13.79,0.05,0.97,0,1.85,mSS); P(13.79,13.8,0.06,0.96,1.15,1.16,std(0x6d7072,0.3));                  // fridge / freezer split line
   for(const z of [0.12,0.9]) P(13.8,13.83,z-0.01,z+0.01,0.95,1.75,mCh);                                     // handles
-  P(13.07,13.72,0.02,1.0,1.88,CH,mUnit); P(13.07,13.72,1.0,1.48,0,CH,mUnit); doors(0.02,1.48,13.72,0,CH,0.49,'x');
   // north wall: base cupboards with a sink, washer at the end, wall cupboards to the ceiling
   P(13.8,15.0,0.0,0.62,0,0.86,mUnit); P(13.8,15.0,0.0,0.64,0.86,0.9,mTop); P(14.15,14.65,0.12,0.5,0.85,0.901,std(0x9aa0a2,0.2)); P(14.38,14.42,0.05,0.1,0.9,1.2,mCh);
   doors(13.8,15.0,0.62,0.05,0.82,0.4);
   P(15.05,15.82,0.02,0.62,0,0.85,mPor); cyl(15.43,0.625,0.2,0,0.02,std(0x3a3f44,0.2),'z').position.y=0.45;
   P(13.8,15.83,0.0,0.35,1.5,CH,mUnit); doors(13.8,15.83,0.35,1.5,CH,0.5); P(13.8,15.83,0.35,0.354,2.4,2.405,mLn);
-  // south wall (against the TV room): shallow full-height pantry cupboards
-  P(13.75,15.35,1.18,1.48,0,CH,mUnit); doors(13.75,15.35,1.176,0,CH,0.4); P(13.75,15.35,1.176,1.18,1.2,1.205,mLn);}
+}
  // --- garage: a car, nose to the street
  {const mBody=std(0x4a5a56,0.35), mWin=std(0x1c2226,0.15), mTyre=std(0x1a1a1a,0.9), zc=7.15, x0=-2.85, x1=1.35;
   P(x0,x1,zc-0.88,zc+0.88,0.3,0.85,mBody); P(x0+1.1,x1-0.75,zc-0.8,zc+0.8,0.85,1.42,mBody);
@@ -892,6 +890,7 @@ const WALKS=[
  ['Patio',        {x:10.2,z:7.6,feet:0,yaw:2.3,pitch:0.05}],
  ['TV room',      {x:15.3,z:4.2,feet:0,yaw:Math.PI/2,pitch:0.0}],
  ['Kitchen',      {x:23.0,z:2.3,feet:0,yaw:Math.PI/2,pitch:-0.05}],
+ ['Pantry',       {x:15.5,z:1.15,feet:0,yaw:1.3,pitch:-0.15}],
  ['Galería',      {x:23.2,z:5.0,feet:0,yaw:1.85,pitch:0.0}],
  ['Garage',       {x:1.6,z:6.6,feet:0,yaw:Math.PI/2+0.35,pitch:-0.1}],
  ['Upstairs',     {x:1.5,z:4.1,feet:H1,yaw:0.15,pitch:-0.5}],
@@ -953,7 +952,8 @@ const ROOMS=[
  ['Stair hall',   0,      W,     0,    SW,  0,  H1],
  ['Living room',  LX0,    LX1,   0,    LZ,  0,  3.35],
  ['TV room',      LX1+LT, 15.85, 1.65, 6.9, 0,  DIN],
- ['WC + pantry',  LX1+LT, 15.85, 0,    1.5, 0,  3.35],
+ ['WC',           LX1+LT, 12.95, 0,    1.5, 0,  3.35],
+ ['Pantry',       13.05,  15.85, 0,    1.5, 0,  3.35, null, [[15.0,4.3,3.0],[14.0,0.7,0.6]]],
  ['Kitchen',      16.05,  23.6,  0,    3.95,0,  3.35, KCLR],
  ['Entrance hall',CX0,    PX0-0.2,SW1, 5.95,0,  2.54],
  ['Garage',       fx(7),  2.3,   6.05, PZ,  0,  2.54],
@@ -967,14 +967,14 @@ const things=scene.children.filter(o=>o.isMesh||o.isGroup).map(o=>[o,new THREE.B
 let clearHide=[], clearOn=null;
 function drawRooms(){roomp.innerHTML=ROOMS.map(([n])=>`<button data-r="${n}" class="${clearOn===n?'on':''}">${n}</button>`).join('')+`<button data-r="">Off</button>`;}
 function clearRoom(n){clearHide.forEach(o=>o.visible=true); clearHide=[]; clearOn=n||null; drawRooms(); bRooms.classList.toggle('on',!!clearOn); if(!clearOn)return;
-  const [,x0,x1,z0,z1,y0,y1,extra]=ROOMS.find(r=>r[0]===n);
+  const [,x0,x1,z0,z1,y0,y1,extra,cam]=ROOMS.find(r=>r[0]===n);
   for(const [o,b] of things){
     const above=b.min.y>=y1-0.05;
     const near=b.min.z>=z1-0.06&&b.max.x>x0-0.05&&b.min.x<x1+0.05&&b.min.y<y1&&b.max.y>y0+0.3;   // everything on the near side, in the room's width
     if(above||near) clearHide.push(o);}
   if(extra) clearHide.push(...extra);
   const cx=(x0+x1)/2, d=Math.max(3.4,(x1-x0)*0.6);
-  setMode('orbit'); camera.position.set(cx,y1+1.15*d,z1+0.6*d); controls.target.set(cx,y0+0.5,(z0+z1)/2); controls.update();}
+  setMode('orbit'); if(cam){camera.position.set(...cam[0]);controls.target.set(...cam[1]);} else {camera.position.set(cx,y1+1.15*d,z1+0.6*d); controls.target.set(cx,y0+0.5,(z0+z1)/2);} controls.update();}
 bRooms.onclick=()=>{roomp.hidden=!roomp.hidden; drawRooms(); bRooms.classList.toggle('on',!roomp.hidden||!!clearOn);};
 roomp.onclick=e=>{const r=e.target.dataset?.r; if(r===undefined)return; clearRoom(r);};
 bEnc.onclick=()=>{encl.visible=!encl.visible;bEnc.classList.toggle('on',encl.visible);};
