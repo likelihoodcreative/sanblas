@@ -37,6 +37,7 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <button id="bRes">Low res</button>
   <button id="bEnc" class="on">Enclosed stair</button>
   <button id="bUp" class="on">Upper floor</button>
+  <button id="bKit">Clear view kitchen</button>
   <button id="bGhost">See-through</button>
   <button id="bWalls">Walls</button>
   <div id="wallp" hidden></div>
@@ -549,6 +550,7 @@ P(16.05,23.6,0,4.05,3.33,3.35,mN,'ceil');
  P(23.9,GE+0.3,-T,0,0,4.0,mIvy,p=>p.z<0); P(23.9,GE+0.3,PZ,PZ+0.3,0,4.0,mIvy,p=>p.z>PZ);   // party walls (follow the party wall switches)
  P(GE,GE+0.3,-T,PZ+0.3,0,4.0,mIvy,p=>p.x>23);}                                          // end wall
 // galeria: steel-pipe pergola with a grape vine over it (h 3.45)
+const KCLR=[]; const kc0=scene.children.length;
 {const mSt=std(0x2e2f2c,0.5), mVine=new THREE.MeshStandardMaterial({color:0x5f7a3c,roughness:0.95,transparent:true,opacity:0.9});
  for(const z of [4.8,6.0,7.2]) P(16.4,23.6,z-0.02,z+0.02,3.18,3.22,mSt,'ceil');
  for(let x=16.6;x<23.6;x+=1.4) P(x-0.02,x+0.02,4.45,PZ,3.18,3.22,mSt,'ceil');
@@ -556,6 +558,7 @@ P(16.05,23.6,0,4.05,3.33,3.35,mN,'ceil');
  let seed=7; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
  for(let i=0;i<70;i++){const x=16.4+rnd()*7.0, z=4.5+rnd()*3.7, w=0.4+rnd()*0.9, d=0.4+rnd()*0.9;
    P(x,Math.min(x+w,23.6),z,Math.min(z+d,PZ),3.22+rnd()*0.12,3.26+rnd()*0.12,mVine,'ceil');}}
+KCLR.push(...scene.children.slice(kc0));   // pergola and vine go with 'Clear view kitchen'
 // ---- upstairs: studio (with the HE 02 roof ladder), bathroom HM 02, bedroom, bathroom HM 03, back rooms, balcony, terrace
 G1.push([2.3,9.06,3.4,4.35],[4.2,5.3,0.12,3.25],[4.6,5.15,3.15,3.5],[6.2,9.8,0.12,3.25],[7.05,7.75,3.15,3.5],[2.65,3.9,0.12,3.2],[3.15,3.75,3.1,3.5],[3.55,11.05,4.7,5.9],[4.1,6.6,4.35,4.75],[1.17,1.83,4.2,4.65]);
 G3.push([9.82,11.05,3.4,4.35],[11.0,11.4,3.65,4.3],[11.4,15.5,0.12,4.35],[14.7,15.45,4.35,4.75],[11.7,15.4,4.7,6.85],[15.45,15.95,0.4,4.1]);
@@ -596,7 +599,7 @@ wx(3.3,3.4,6.0,9.9,UF,UC,[[7.0,7.8,2.1]]);                                      
  for(const [y0,y1] of [[UF+1.85,UF+2.45],[UF+2.45,UF+3.05]]){P(5.62,6.02,0.02,3.28,y0,y1,mWd);
    for(let z=0.02+0.65;z<3.2;z+=0.65) P(5.615,5.62,z-0.003,z+0.003,y0+0.02,y1-0.02,mWd2); P(5.615,5.62,0.02,3.28,y1-0.003,y1+0.003,mWd2);}
  // office chair on castors, facing the desk
- {const mC=std(0x3a3b3d,0.5), mCs=std(0x55575a,0.6), cx=5.0, cz=1.6, g=new THREE.Group();
+ window.officeChair=function(cx,cy,cz,ry){const mC=std(0x3a3b3d,0.5), mCs=std(0x55575a,0.6), g=new THREE.Group();
   for(let i=0;i<5;i++){const a=i*Math.PI*2/5, leg=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.03,0.04),mC);
     leg.position.set(Math.cos(a)*0.15,0.07,Math.sin(a)*0.15); leg.rotation.y=-a; g.add(leg);
     const w=new THREE.Mesh(new THREE.SphereGeometry(0.03,8,6),mC); w.position.set(Math.cos(a)*0.29,0.03,Math.sin(a)*0.29); g.add(w);}
@@ -606,7 +609,8 @@ wx(3.3,3.4,6.0,9.9,UF,UC,[[7.0,7.8,2.1]]);                                      
   const spine=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.3,0.05),mC); spine.position.set(-0.25,0.55,0); g.add(spine);
   for(const sz of [-0.24,0.24]){const arm=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.03,0.05),mC); arm.position.set(-0.02,0.7,sz); g.add(arm);
     const post=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.18,0.03),mC); post.position.set(-0.08,0.6,sz); g.add(post);}
-  g.position.set(cx,UF,cz); g.traverse(o=>{if(o.isMesh)o.castShadow=true;}); scene.add(g);}
+  g.position.set(cx,cy,cz); g.rotation.y=ry; g.traverse(o=>{if(o.isMesh)o.castShadow=true;}); scene.add(g);}
+ officeChair(5.0,UF,1.6,0);
  // child's bedroom: single bed on the party wall, bedside table, wardrobe on the partition, small desk, rug
  P(8.3,9.35,0.05,2.1,UF,UF+0.42,mWd); P(8.33,9.32,0.1,2.05,UF+0.42,UF+0.55,mBl); P(8.3,9.35,0.05,0.1,UF,UF+0.95,mWd);
  P(8.4,9.25,0.15,0.55,UF+0.55,UF+0.66,std(0xf0eee8,0.9));
@@ -627,7 +631,14 @@ wz(15.6,15.8,0,4.45,SL,UC,[[0.3,4.15,2.5]]); P(15.68,15.72,0.3,4.15,SL,SL+2.5,mG
 P(2.57,9.9,0,4.6,UC,UC+0.2,mN,'ceil'); P(9.9,11.15,3.0,4.6,UC,UC+0.2,mN,'ceil'); P(11.15,15.8,0,4.6,UC,UC+0.2,mN,'ceil'); P(11.15,15.6,4.6,7.05,UC,UC+0.2,mN,'ceil');
 // back rooms over the vestibule and back room
 wz(1.0,1.1,4.6,PZ,DL,DC,[[6.0,6.85,2.1]]);
-P(fx(4.6)+0.05,0.98,4.6,5.1,DL,DL+2.4,mN); P(-2.2,-2.19,4.6,5.11,DL+0.05,DL+2.35,mNF);   // built-in wardrobe along the terrace wall
+// built-in wardrobe along the terrace wall, with a desk niche in the middle (opposite the foot of the bed) and an office chair
+{const D0=-1.6, D1=-0.4, mDk=std(0xd6c19c,0.6);
+ P(fx(4.6)+0.05,D0,4.6,5.1,DL,DL+2.4,mN); P(D1,0.98,4.6,5.1,DL,DL+2.4,mN);                         // wardrobe either side
+ P(D0,D1,4.6,5.1,DL+1.65,DL+2.4,mN);                                                         // cupboard over the desk
+ P(D0,D1,4.6,4.62,DL,DL+1.65,mN);                                                            // back of the niche
+ P(D0,D1,4.62,5.1,DL+0.72,DL+0.76,mDk); P(D0,D1,4.62,4.95,DL+1.2,DL+1.22,mDk);                // desk top, shelf
+ for(const x of [-2.6,-1.6,-0.4,0.3]) P(x-0.003,x+0.003,5.1,5.104,DL+0.05,DL+2.35,mNF);       // door joints
+ officeChair((D0+D1)/2,DL,5.45,Math.PI/2);}
 P(2.6,3.15,4.62,5.55,DL,DL+0.9,mN);                                                  // laundry closet 'L'
 
 P(fx(8.4)-0.3,3.45,PZ,PZ+0.3,DL,DC,mWall,p=>p.z>PZ);
@@ -653,7 +664,7 @@ P(15.8,23.6,4.42,4.45,KT,KT+1.0,mGlass); P(23.57,23.6,0,4.45,KT,KT+1.0,mGlass);
  P(19.7,23.2,6.36,7.36,0.72,0.77,mOak); for(const x of [19.9,23.0]) P(x-0.05,x+0.05,6.45,7.27,0,0.72,mOak);
  for(const [z0,z1] of [[5.95,6.3],[7.42,7.77]]){P(19.85,23.05,z0,z1,0.42,0.46,mOak); for(const x of [20.0,22.9]) P(x-0.04,x+0.04,z0+0.03,z1-0.03,0,0.42,mOak);}
  // galeria: planting bed along the party wall, and climbers at the pergola posts
- planter(18.5,23.55,8.05,8.4,0,0.3); for(const x of [20.0,22.8]) for(let y=0.3;y<3.1;y+=0.45) bush(x+(rn()-0.5)*0.2,y,8.15,0.16);
+ planter(18.5,23.55,8.05,8.4,0,0.3); {const n0=scene.children.length; for(const x of [20.0,22.8]) for(let y=0.3;y<3.1;y+=0.45) bush(x+(rn()-0.5)*0.2,y,8.15,0.16); KCLR.push(...scene.children.slice(n0));}
  // front terrace (+3.75): planters along the party wall and by the facade
  planter(fx(0.15)+0.15,-0.6,0.15,0.75,H1); planter(fx(4.2)+0.15,-1.0,3.65,4.3,H1);
  // planted strip over the patio along the living room: planting at both ends
@@ -738,12 +749,12 @@ P(15.8,23.6,4.42,4.45,KT,KT+1.0,mGlass); P(23.57,23.6,0,4.45,KT,KT+1.0,mGlass);
   {const mIron=std(0x2a2a2a,0.5), mCu=new THREE.MeshStandardMaterial({color:0xb87333,roughness:0.35,metalness:0.8}), mBlade=new THREE.MeshStandardMaterial({color:0xd8dadc,roughness:0.2,metalness:0.9});
    for(const [a,b] of [[16.3,20.85],[22.05,23.45]]){P(a,b,0.08,0.1,1.78,1.8,mCh); for(const x of [a+0.05,b-0.05]) P(x-0.01,x+0.01,0,0.1,1.77,1.81,mCh);}
    const hang=[[16.6,'u'],[16.8,'u'],[17.0,'u'],[17.25,'p',0.1],[17.6,'p',0.13],[18.0,'p',0.11],[18.35,'u'],[18.55,'u'],[18.75,'u'],
-               [20.2,'p',0.14],[20.55,'p',0.1],[22.3,'p',0.12],[22.65,'p',0.1],[22.95,'u'],[23.15,'u'],[23.3,'u']];
+               [20.2,'p',0.14],[20.55,'p',0.1],[22.2,'p',0.12],[22.5,'p',0.1]];
    hang.forEach(([x,k,r],i)=>{P(x-0.004,x+0.004,0.085,0.095,1.66,1.78,mCh);
      if(k==='p'){const m=i%2?mCu:mIron;cyl(x,0.09,r,1.66-0.02,1.66,m,'z').position.y=1.66-r;P(x-0.012,x+0.012,0.09,0.1,1.66-0.03,1.66,m);}
      else P(x-0.015,x+0.015,0.08,0.1,1.3,1.66,i%3?mCh:mOak);});
-   P(18.95,19.75,0.0,0.03,1.3,1.42,mOak);                                                       // knife board
-   [0.06,0.18,0.3,0.42,0.55,0.66].forEach(d=>{P(18.95+d,18.98+d,0.03,0.04,1.17,1.33,mBlade);P(18.95+d,18.98+d,0.03,0.045,1.33,1.44,mDark);});}                                                   // wall cupboards
+   const KB=22.7; P(KB,KB+0.8,0.0,0.03,1.3,1.42,mOak);                                           // knife board, right of the hob, away from the sink
+   [0.06,0.18,0.3,0.42,0.55,0.66].forEach(d=>{P(KB+d,KB+d+0.03,0.03,0.04,1.17,1.33,mBlade);P(KB+d,KB+d+0.03,0.03,0.045,1.33,1.44,mDark);});}                                                   // wall cupboards
   P(18.55,20.6,1.86,2.78,0,0.86,mK); P(18.53,22.02,1.84,2.8,0.86,y,mW);                  // island: one long top, cupboards under the first part,
   P(21.9,21.98,1.88,2.76,0,0.86,mW);                                                    // open seating end on a solid leg
   const chair=(x,z)=>{P(x-0.21,x+0.21,z-0.21,z+0.21,0.43,0.47,mOak);for(const a of [-0.18,0.18])for(const b of [-0.18,0.18])P(x+a-0.015,x+a+0.015,z+b-0.015,z+b+0.015,0,0.43,mOak);};
@@ -915,6 +926,12 @@ scene.children.forEach(o=>{if(!(o.isMesh||o.isGroup)||o.material===mBlue)return;
  const bb=new THREE.Box3().setFromObject(o);if(bb.min.y>=2.68&&bb.min.x>-4)upper.push(o);});
 let showUp=true;
 bUp.onclick=()=>{showUp=!showUp;bUp.classList.toggle('on',showUp);};
+// 'Clear view kitchen': hide the kitchen / galeria wall with its doors and shutters, and the pergola and vine, and look in from the galeria
+const kitHide=[...KCLR]; scene.children.forEach(o=>{if(kitHide.includes(o)||!(o.isMesh||o.isGroup))return;const b=new THREE.Box3().setFromObject(o);if(b.isEmpty())return;
+  if(b.min.x>=15.98&&b.max.x<=23.95&&b.min.z>=3.9&&b.max.z<=4.25&&b.max.y<=3.4)kitHide.push(o);});
+let kitClear=false;
+bKit.onclick=()=>{kitClear=!kitClear;bKit.classList.toggle('on',kitClear);kitHide.forEach(o=>o.visible=!kitClear);
+  if(kitClear){setMode('orbit');camera.position.set(19.8,2.5,8.2);controls.target.set(19.8,1.0,1.4);controls.update();}};
 bEnc.onclick=()=>{encl.visible=!encl.visible;bEnc.classList.toggle('on',encl.visible);};
 reset.onclick=()=>{setMode('orbit');camera.position.set(3.0,26,32);controls.target.set(16.0,1.5,4.0);controls.update();};
 bRes.onclick=()=>{lowRes=!lowRes;bRes.classList.toggle('on',lowRes);resize();};
@@ -966,6 +983,7 @@ renderer.setAnimationLoop(now=>{
   ghostPass();
   for(const c of ceilings) c.visible=(c.userData.roof??(c.userData.roof=isRoof(c)))?showRoof:showCeil;
   for(const o of upper) if(!showUp) o.visible=false; else if(!ceilings.includes(o)&&!walls.some(w=>w.o===o)) o.visible=true;
+  if(kitClear) for(const o of kitHide) o.visible=false;
   renderer.render(scene,camera);
 });
 setMode('orbit');
