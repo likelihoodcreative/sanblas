@@ -305,7 +305,8 @@ let sofaRects=[[xa,xb,SZ0,SZ0+SD],[11.15,15.85,6.5,6.9]], sofaRectsFront=[];
 // TV wall: built-in floor-to-ceiling bookshelf across the whole south wall (40 cm deep, stays clear of the
 // patio<->garden route), closed base cupboards, and a central opening sized for a TV up to 100" (2.21 x 1.25 m + margin)
 {const mWd=std(0xe2cda8,0.6), mWd2=std(0xcfb48c,0.65); const U0=11.15, U1=15.85, Z0=6.5, Z1=6.9, TOP=DIN, t=0.025, B=0.5;
- const VW=2.40, VH=1.45, VX0=SXC-VW/2, VX1=SXC+VW/2, VY0=0.75, VY1=VY0+VH;     // TV opening
+ let lvY=[];for(let y=B+0.36;y<TOP-0.15;y+=0.36)lvY.push(y);
+ const VW=2.40, VX0=SXC-VW/2, VX1=SXC+VW/2, VY0=lvY[0]+t, VY1=lvY[5];     // TV opening: sill and head in line with the side shelves
  P(U0,U1,Z0,Z1,0,B,mWd);                                                          // base cupboards
  for(let x=U0+0.5875;x<U1-0.1;x+=0.5875) P(x-0.003,x+0.003,Z0-0.006,Z0,0.06,B-0.04,mDark);
  P(U0,U1,Z0,Z1,TOP-0.06,TOP,mWd);                                                 // top
@@ -316,14 +317,14 @@ let sofaRects=[[xa,xb,SZ0,SZ0+SD],[11.15,15.85,6.5,6.9]], sofaRectsFront=[];
    if(y>VY1+0.05) P(VX0,VX1,Z0,Z1,y,y+t,mWd);}
  for(const x of [SXC]) P(x-t/2,x+t/2,Z0,Z1,VY1,TOP,mWd);                     // centre upright above the TV
  P(VX0,VX1,Z0,Z1,VY0-t,VY0,mWd); P(VX0,VX1,Z0,Z1,VY1,VY1+t,mWd);                   // opening sill and head
- P(VX0,VX1,Z1-0.02,Z1,VY0,VY1,mWd2);                                              // back panel behind the TV
+ P(VX0,VX1,Z1-0.02,Z1,B,VY1,mWd2);                                              // back panel behind the TV
  // fill the shelves: books (instanced), a few lying in stacks, vases and small objects
  {const comps=[], ys=[]; for(let y=B+0.36;y<TOP-0.15;y+=0.36) ys.push(y);
   const lv=[B,...ys], cols=[[U0+t/2,U0+0.5875-t/2],[U0+0.5875+t/2,VX0-t/2],[VX1+t/2,U1-0.5875-t/2],[U1-0.5875+t/2,U1-t/2]];
   for(let i=0;i<lv.length;i++){const y0=lv[i]+(i?t:0), y1=(i+1<lv.length?lv[i+1]:TOP-0.06);
     for(const [a,b] of cols) comps.push([a,b,y0,y1]);
     if(lv[i]>=VY1) for(const [a,b] of [[VX0+t/2,SXC-t/2],[SXC+t/2,VX1-t/2]]) comps.push([a,b,y0+(lv[i]===VY1?t:0),y1]);}
-  comps.push([VX0+t/2,SXC-t/2,VY1+t,ys.find(y=>y>VY1)||TOP-0.06],[SXC+t/2,VX1-t/2,VY1+t,ys.find(y=>y>VY1)||TOP-0.06]);
+  if(!ys.includes(VY1)) comps.push([VX0+t/2,SXC-t/2,VY1+t,ys.find(y=>y>VY1)||TOP-0.06],[SXC+t/2,VX1-t/2,VY1+t,ys.find(y=>y>VY1)||TOP-0.06]);
   let seed=11; const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
   const pal=[0x7d6b5d,0xa39382,0x5e6b73,0x8c7b6b,0xc2b59b,0x6f5f4f,0x9a8f80,0x4f5a57,0xb8a48a,0x7a6e63,0xa0866b,0x3f4a52,0xc9bfae,0x8a5a44,0x6b7a66];
   const books=[], vases=[], objs=[];
@@ -349,7 +350,7 @@ let sofaRects=[[xa,xb,SZ0,SZ0+SD],[11.15,15.85,6.5,6.9]], sofaRectsFront=[];
   for(const [x,y,r,c,k] of objs){const o=new THREE.Mesh(k==='s'?new THREE.SphereGeometry(r,12,8):new THREE.BoxGeometry(2*r,r*1.2,2*r),std(c,0.6));
     o.position.set(x,y+(k==='s'?r:r*0.6),zb-0.12);o.castShadow=true;scene.add(o);}}
  // LG 86" NANO80 (2025): 1927 x 1104 x 60 mm, centred in the opening
- const tw=1.927,th=1.104,xc=SXC,yc=(VY0+VY1)/2;
+ const tw=1.927,th=1.104,xc=SXC,yc=1.475;                                    // same height as before
  P(xc-tw/2,xc+tw/2,Z1-0.08,Z1-0.02,yc-th/2,yc+th/2,std(0x1c1c1e,0.5));
  P(xc-tw/2+0.008,xc+tw/2-0.008,Z1-0.082,Z1-0.08,yc-th/2+0.012,yc+th/2-0.008,new THREE.MeshStandardMaterial({color:0x07090c,roughness:0.12,metalness:0.2}));}
 // south wall with two pairs of French doors to the patio
