@@ -17,7 +17,7 @@ button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border-radius:
 button.on{background:var(--acc);color:#14202b;border-color:var(--acc)}
 button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #hint{position:fixed;left:10px;right:10px;bottom:10px;font-size:13px;opacity:.85;pointer-events:none;text-shadow:0 1px 2px #000}
-#wallp{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}#wallp[hidden]{display:none}
+#wallp,#roomp{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}#wallp[hidden],#roomp[hidden]{display:none}
 #joy{position:fixed;left:24px;bottom:44px;width:110px;height:110px;border-radius:50%;border:2px solid #ffffff55;display:none;pointer-events:none}
 #joy i{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#ffffff66}
 </style>
@@ -37,10 +37,11 @@ button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   <button id="bRes">Low res</button>
   <button id="bEnc" class="on">Enclosed stair</button>
   <button id="bUp" class="on">Upper floor</button>
-  <button id="bKit">Clear view kitchen</button>
+  <button id="bRooms">Clear view</button>
   <button id="bGhost">See-through</button>
   <button id="bWalls">Walls</button>
   <div id="wallp" hidden></div>
+  <div id="roomp" hidden></div>
 </div>
 <div id="joy"><i></i></div>
 <div id="hint">Loading…</div>
@@ -926,12 +927,37 @@ scene.children.forEach(o=>{if(!(o.isMesh||o.isGroup)||o.material===mBlue)return;
  const bb=new THREE.Box3().setFromObject(o);if(bb.min.y>=2.68&&bb.min.x>-4)upper.push(o);});
 let showUp=true;
 bUp.onclick=()=>{showUp=!showUp;bUp.classList.toggle('on',showUp);};
-// 'Clear view kitchen': hide the kitchen / galeria wall with its doors and shutters, and the pergola and vine, and look in from the galeria
-const kitHide=[...KCLR]; scene.children.forEach(o=>{if(kitHide.includes(o)||!(o.isMesh||o.isGroup))return;const b=new THREE.Box3().setFromObject(o);if(b.isEmpty())return;
-  if(b.min.x>=15.98&&b.max.x<=23.95&&b.min.z>=3.9&&b.max.z<=4.25&&b.max.y<=3.4)kitHide.push(o);});
-let kitClear=false;
-bKit.onclick=()=>{kitClear=!kitClear;bKit.classList.toggle('on',kitClear);kitHide.forEach(o=>o.visible=!kitClear);
-  if(kitClear){setMode('orbit');camera.position.set(19.8,2.5,8.2);controls.target.set(19.8,1.0,1.4);controls.update();}};
+// 'Clear view': one button per room. A cutaway: hides everything above the room's ceiling, and everything on its near
+// (south) side within the room's width (the wall with its doors and shutters, and anything beyond), then looks in from there.
+const ROOMS=[
+ ['Front room',   fx(2),  -0.17, 0,    FD,  0,  3.35],
+ ['Stair hall',   0,      W,     0,    SW,  0,  H1],
+ ['Living room',  LX0,    LX1,   0,    LZ,  0,  3.35],
+ ['TV room',      LX1+LT, 15.85, 1.65, 6.9, 0,  DIN],
+ ['WC + pantry',  LX1+LT, 15.85, 0,    1.5, 0,  3.35],
+ ['Kitchen',      16.05,  23.6,  0,    3.95,0,  3.35, KCLR],
+ ['Entrance hall',CX0,    PX0-0.2,SW1, 5.95,0,  2.54],
+ ['Garage',       fx(7),  2.3,   6.05, PZ,  0,  2.54],
+ ['Bedroom 01',   fx(6.5),1.0,   4.6,  PZ,  DL, DC],
+ ['Bathroom',     W+T,    4.0,   0,    3.3, UF, UC],
+ ['Office',       4.1,    6.0,   0,    3.3, UF, UC],
+ ["Child's room", 6.1,    9.8,   0,    3.3, UF, UC],
+ ['Suite',        11.3,   15.6,  0,    4.45,SL, UC],
+ ['Suite bath',   11.3,   15.5,  4.6,  6.95,SL, UC]];
+const things=scene.children.filter(o=>o.isMesh||o.isGroup).map(o=>[o,new THREE.Box3().setFromObject(o)]).filter(([o,b])=>!b.isEmpty());
+let clearHide=[], clearOn=null;
+function drawRooms(){roomp.innerHTML=ROOMS.map(([n])=>`<button data-r="${n}" class="${clearOn===n?'on':''}">${n}</button>`).join('')+`<button data-r="">Off</button>`;}
+function clearRoom(n){clearHide.forEach(o=>o.visible=true); clearHide=[]; clearOn=n||null; drawRooms(); bRooms.classList.toggle('on',!!clearOn); if(!clearOn)return;
+  const [,x0,x1,z0,z1,y0,y1,extra]=ROOMS.find(r=>r[0]===n);
+  for(const [o,b] of things){
+    const above=b.min.y>=y1-0.05;
+    const near=b.min.z>=z1-0.06&&b.max.x>x0-0.05&&b.min.x<x1+0.05&&b.min.y<y1&&b.max.y>y0+0.3;   // everything on the near side, in the room's width
+    if(above||near) clearHide.push(o);}
+  if(extra) clearHide.push(...extra);
+  const cx=(x0+x1)/2, d=Math.max(3.4,(x1-x0)*0.6);
+  setMode('orbit'); camera.position.set(cx,y1+1.15*d,z1+0.6*d); controls.target.set(cx,y0+0.5,(z0+z1)/2); controls.update();}
+bRooms.onclick=()=>{roomp.hidden=!roomp.hidden; drawRooms(); bRooms.classList.toggle('on',!roomp.hidden||!!clearOn);};
+roomp.onclick=e=>{const r=e.target.dataset?.r; if(r===undefined)return; clearRoom(r);};
 bEnc.onclick=()=>{encl.visible=!encl.visible;bEnc.classList.toggle('on',encl.visible);};
 reset.onclick=()=>{setMode('orbit');camera.position.set(3.0,26,32);controls.target.set(16.0,1.5,4.0);controls.update();};
 bRes.onclick=()=>{lowRes=!lowRes;bRes.classList.toggle('on',lowRes);resize();};
@@ -983,7 +1009,7 @@ renderer.setAnimationLoop(now=>{
   ghostPass();
   for(const c of ceilings) c.visible=(c.userData.roof??(c.userData.roof=isRoof(c)))?showRoof:showCeil;
   for(const o of upper) if(!showUp) o.visible=false; else if(!ceilings.includes(o)&&!walls.some(w=>w.o===o)) o.visible=true;
-  if(kitClear) for(const o of kitHide) o.visible=false;
+  for(const o of clearHide) o.visible=false;
   renderer.render(scene,camera);
 });
 setMode('orbit');
