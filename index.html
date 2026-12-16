@@ -18,6 +18,13 @@ button.on{background:var(--acc);color:#14202b;border-color:var(--acc)}
 button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 #hint{position:fixed;left:10px;right:10px;bottom:10px;font-size:13px;opacity:.85;pointer-events:none;text-shadow:0 1px 2px #000}
 #wallp,#roomp,#walkp{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}#wallp[hidden],#roomp[hidden],#walkp[hidden]{display:none}
+/* colour code: each menu button and the row it opens share a colour (Walk green, Clear view amber, Walls violet) */
+#bWalk,#walkp button{--c:#8fd19e;border-color:var(--c);box-shadow:inset 4px 0 0 var(--c)}
+#bRooms,#roomp button{--c:#e8b86a;border-color:var(--c);box-shadow:inset 4px 0 0 var(--c)}
+#bWalls,#wallp button{--c:#c3a6e8;border-color:var(--c);box-shadow:inset 4px 0 0 var(--c)}
+#walkp,#roomp,#wallp{padding:6px;border-radius:10px}
+#walkp{background:#8fd19e22}#roomp{background:#e8b86a22}#wallp{background:#c3a6e822}
+#bWalk.on,#walkp button.on,#bRooms.on,#roomp button.on,#bWalls.on,#wallp button.on{background:var(--c);border-color:var(--c);color:#16180f}
 #joy{position:fixed;left:24px;bottom:44px;width:110px;height:110px;border-radius:50%;border:2px solid #ffffff55;display:none;pointer-events:none}
 #joy i{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#ffffff66}
 </style>
