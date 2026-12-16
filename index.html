@@ -757,6 +757,16 @@ P(15.8,23.6,4.42,4.45,KT,KT+1.0,mGlass); P(23.57,23.6,0,4.45,KT,KT+1.0,mGlass);
    hang.forEach(([x,k,r],i)=>{P(x-0.004,x+0.004,0.085,0.095,1.66,1.78,mCh);
      if(k==='p'){const m=i%2?mCu:mIron;cyl(x,0.09,r,1.66-0.02,1.66,m,'z').position.y=1.66-r;P(x-0.012,x+0.012,0.09,0.1,1.66-0.03,1.66,m);}
      else P(x-0.015,x+0.015,0.08,0.1,1.3,1.66,i%3?mCh:mOak);});
+   // open oak shelves above the rails, two levels each side of the extractor: cookbooks on some, jars and bowls on the rest
+   {let sd=5; const rn=()=>((sd=(sd*16807)%2147483647)/2147483647);
+    const bk=[0x8a3b2e,0x2f4a5c,0xc9b28a,0x5d6b4a,0xd8d2c4,0x7a5a3a,0x3b3b3b,0xb5652e];
+    const jar=std(0xe8e4da,0.4), glass=std(0xc9d3cf,0.15), clay=std(0xa0603e,0.7);
+    for(const [a,b] of [[16.3,20.85],[22.05,23.45]]) for(const [i,y] of [[0,2.08],[1,2.5]].map(([i,y])=>[i,y])){
+      P(a,b,0.0,0.26,y-0.03,y,mOak); for(const x of [a+0.1,b-0.1]) P(x-0.01,x+0.01,0.0,0.22,y-0.13,y-0.03,mCh);   // shelf and brackets
+      let x=a+0.06;
+      while(x<b-0.08){const books=(a===16.3?((x<18.2)!==(i===1)):(i===0));   // books in alternate runs
+        if(books){const n=4+((rn()*6)|0);for(let k=0;k<n&&x<b-0.06;k++){const w=0.025+rn()*0.03,h=0.2+rn()*0.08;P(x,x+w,0.03,0.24,y,y+h,std(bk[(rn()*bk.length)|0],0.8));x+=w+0.003;}x+=0.12;}
+        else {const n=2+((rn()*3)|0);for(let k=0;k<n&&x<b-0.12;k++){const r=0.045+rn()*0.035,h=0.1+rn()*0.14;cyl(x+r,0.13,r,y,y+h,[jar,glass,clay][(rn()*3)|0]);x+=2*r+0.05;}x+=0.1;}}}}
    const KB=22.7; P(KB,KB+0.8,0.0,0.03,1.3,1.42,mOak);                                           // knife board, right of the hob, away from the sink
    [0.06,0.18,0.3,0.42,0.55,0.66].forEach(d=>{P(KB+d,KB+d+0.03,0.03,0.04,1.17,1.33,mBlade);P(KB+d,KB+d+0.03,0.03,0.045,1.33,1.44,mDark);});}                                                   // wall cupboards
   P(18.55,20.6,1.86,2.78,0,0.86,mK); P(18.53,22.02,1.84,2.8,0.86,y,mW);                  // island: one long top, cupboards under the first part,
@@ -767,8 +777,7 @@ P(15.8,23.6,4.42,4.45,KT,KT+1.0,mGlass); P(23.57,23.6,0,4.45,KT,KT+1.0,mGlass);
       lg.position.set(x+a*0.14,0.32,z+b*0.14);lg.rotation.set(-b*0.09,0,a*0.09);lg.castShadow=true;scene.add(lg);}
     for(const s of [-1,1]){P(x-0.15,x+0.15,z+s*0.155-0.01,z+s*0.155+0.01,0.24,0.26,mOak);P(x+s*0.155-0.01,x+s*0.155+0.01,z-0.15,z+0.15,0.3,0.32,mOak);}};
   stool(20.1,3.05); stool(20.75,3.05); stool(21.47,3.05); stool(21.4,1.6); stool(22.3,2.32);
-  cyl(16.6,3.35,0.38,0.72,0.75,mOak); cyl(16.6,3.35,0.03,0,0.72,mCh); chair(16.6,2.75); chair(17.2,3.35);
-  P(18.7,20.6,3.62,3.93,0,0.45,mOak);}                                                   // low bench under the wall between the doors
+  cyl(16.6,3.35,0.38,0.72,0.75,mOak); cyl(16.6,3.35,0.03,0,0.72,mCh); chair(16.6,2.75); chair(17.2,3.35);}
 }
 
 // ---------- stair: folded 10 mm plate, 20 risers of 0.18
