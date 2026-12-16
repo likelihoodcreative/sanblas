@@ -306,7 +306,7 @@ let sofaRects=[[xa,xb,SZ0,SZ0+SD],[11.15,15.85,6.5,6.9]], sofaRectsFront=[];
 // patio<->garden route), closed base cupboards, and a central opening sized for a TV up to 100" (2.21 x 1.25 m + margin)
 {const mWd=std(0xe2cda8,0.6), mWd2=std(0xcfb48c,0.65); const U0=11.15, U1=15.85, Z0=6.5, Z1=6.9, TOP=DIN, t=0.025, B=0.5;
  let lvY=[];for(let y=B+0.36;y<TOP-0.15;y+=0.36)lvY.push(y);
- const VW=2.40, VX0=SXC-VW/2, VX1=SXC+VW/2, VY0=lvY[0]+t, VY1=lvY[5];     // TV opening: sill and head in line with the side shelves
+ const VW=2.40, VX0=SXC-VW/2, VX1=SXC+VW/2, VY0=lvY[0]+t, VY1=lvY[4];     // TV opening: sill and head in line with the side shelves
  P(U0,U1,Z0,Z1,0,B,mWd);                                                          // base cupboards
  for(let x=U0+0.5875;x<U1-0.1;x+=0.5875) P(x-0.003,x+0.003,Z0-0.006,Z0,0.06,B-0.04,mDark);
  P(U0,U1,Z0,Z1,TOP-0.06,TOP,mWd);                                                 // top
@@ -759,7 +759,7 @@ P(15.8,23.6,4.42,4.45,KT,KT+1.0,mGlass); P(23.57,23.6,0,4.45,KT,KT+1.0,mGlass);
   const chair=(x,z)=>{P(x-0.21,x+0.21,z-0.21,z+0.21,0.43,0.47,mOak);for(const a of [-0.18,0.18])for(const b of [-0.18,0.18])P(x+a-0.015,x+a+0.015,z+b-0.015,z+b+0.015,0,0.43,mOak);};
   const stool=(x,z)=>{cyl(x,z,0.18,0.64,0.68,mOak);                                    // loose stool: round seat, four splayed legs, footrest rungs
     for(const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const lg=new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.02,0.66,8),mOak);
-      lg.position.set(x+a*0.14,0.32,z+b*0.14);lg.rotation.set(b*0.09,0,-a*0.09);lg.castShadow=true;scene.add(lg);}
+      lg.position.set(x+a*0.14,0.32,z+b*0.14);lg.rotation.set(-b*0.09,0,a*0.09);lg.castShadow=true;scene.add(lg);}
     for(const s of [-1,1]){P(x-0.15,x+0.15,z+s*0.155-0.01,z+s*0.155+0.01,0.24,0.26,mOak);P(x+s*0.155-0.01,x+s*0.155+0.01,z-0.15,z+0.15,0.3,0.32,mOak);}};
   stool(20.1,3.05); stool(20.75,3.05); stool(21.47,3.05); stool(21.4,1.6); stool(22.3,2.32);
   cyl(16.6,3.35,0.38,0.72,0.75,mOak); cyl(16.6,3.35,0.03,0,0.72,mCh); chair(16.6,2.75); chair(17.2,3.35);
