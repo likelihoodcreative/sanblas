@@ -717,14 +717,16 @@ P(15.8,23.6,4.42,4.45,KT,KT+1.0,mGlass); P(23.57,23.6,0,4.45,KT,KT+1.0,mGlass);
  // --- pantry / laundry (only door is from the kitchen, east wall): big fridge-freezer and cupboards on every wall
  {const mSS=new THREE.MeshStandardMaterial({color:0xc4c7c9,roughness:0.3,metalness:0.7}), mLn=std(0xb8b2a4,0.6), CH=3.3;
   const doors=(x0,x1,z,y0,y1,w,axis='z')=>{for(let a=x0+w;a<x1-0.05;a+=w) axis==='z'?P(a-0.003,a+0.003,z,z+0.004,y0+0.02,y1-0.02,mLn):P(z,z+0.004,a-0.003,a+0.003,y0+0.02,y1-0.02,mLn);};
-  // end wall: fridge-freezer facing into the room (cupboards only on the back wall)
-  P(13.07,13.79,0.05,0.97,0,1.85,mSS); P(13.79,13.8,0.06,0.96,1.15,1.16,std(0x6d7072,0.3));                  // fridge / freezer split line
-  for(const z of [0.12,0.9]) P(13.8,13.83,z-0.01,z+0.01,0.95,1.75,mCh);                                     // handles
+  // back wall, at the WC end: French-door fridge-freezer (two 0.46 m doors open in the 0.78 m left in front), cupboard over
+  {const f0=13.08,f1=14.0,fz=0.74; P(f0,f1,0.02,fz,0,1.85,mSS);
+   P(f0+0.01,f1-0.01,fz,fz+0.004,0.78,0.79,std(0x6d7072,0.3)); P((f0+f1)/2-0.003,(f0+f1)/2+0.003,fz,fz+0.004,0.79,1.84,std(0x6d7072,0.3));   // drawer line, door split
+   for(const x of [(f0+f1)/2-0.04,(f0+f1)/2+0.04]) P(x-0.01,x+0.01,fz,fz+0.03,1.0,1.6,mCh); P(f0+0.2,f1-0.2,fz,fz+0.03,0.68,0.7,mCh);
+   P(f0,f1,0.0,0.62,1.88,CH,mUnit); doors(f0,f1,0.62,1.88,CH,0.46);}
   // north wall: base cupboards with a sink, washer at the end, wall cupboards to the ceiling
-  P(13.8,15.0,0.0,0.62,0,0.86,mUnit); P(13.8,15.0,0.0,0.64,0.86,0.9,mTop); P(14.15,14.65,0.12,0.5,0.85,0.901,std(0x9aa0a2,0.2)); P(14.38,14.42,0.05,0.1,0.9,1.2,mCh);
-  doors(13.8,15.0,0.62,0.05,0.82,0.4);
+  P(14.02,15.0,0.0,0.62,0,0.86,mUnit); P(14.02,15.0,0.0,0.64,0.86,0.9,mTop); P(14.27,14.77,0.12,0.5,0.85,0.901,std(0x9aa0a2,0.2)); P(14.5,14.54,0.05,0.1,0.9,1.2,mCh);
+  doors(14.02,15.0,0.62,0.05,0.82,0.49);
   P(15.05,15.82,0.02,0.62,0,0.85,mPor); cyl(15.43,0.625,0.2,0,0.02,std(0x3a3f44,0.2),'z').position.y=0.45;
-  P(13.8,15.83,0.0,0.35,1.5,CH,mUnit); doors(13.8,15.83,0.35,1.5,CH,0.5); P(13.8,15.83,0.35,0.354,2.4,2.405,mLn);
+  P(14.02,15.83,0.0,0.35,1.5,CH,mUnit); doors(14.02,15.83,0.35,1.5,CH,0.45); P(14.02,15.83,0.35,0.354,2.4,2.405,mLn);
 }
  // --- garage: a car, nose to the street
  {const mBody=std(0x4a5a56,0.35), mWin=std(0x1c2226,0.15), mTyre=std(0x1a1a1a,0.9), zc=7.15, x0=-2.85, x1=1.35;
